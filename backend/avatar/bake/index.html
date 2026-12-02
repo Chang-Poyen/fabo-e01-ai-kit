@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>bake</title>
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<script src="vendor/pixi.min.js"></script>
+<script src="vendor/live2dcubismcore.min.js"></script>
+<script src="vendor/cubism4.min.js"></script>
+<script>
+/* 用模型自己的 cubism 运行时把指定表情渲染成透明 PNG。
+   window.boot(url)              → 每次重建模型（表情是叠加量，必须干净重来）
+   window.loadExprs(url)         → 读 exprs.json（表情名 → 参数表，来自模型 manifest.json）
+   window.draw({expr,zoom,...})  → 稳定 idle → 手动 blend 表情参数 → 渲染
+   注意：不要用 extract(stage)，它按模型自身 4068px 边界出图；截图交给 puppeteer。 */
+const W = 640, H = 800;
+
+const app = new PIXI.Application({
+  width: W, height: H, backgroundAlpha: 0, antialias: true,
+  preserveDrawingBuffer: true, autoStart: false, resolution: 1
+});
+document.body.appendChild(app.view);
+
+let model = null;
+let EXPRS = {};
+
+window.boot = async function (modelUrl) {
+  if (model) { app.stage.removeChild(model); model.destroy(true); model = null; }
+  model = await PIXI.live2d.Live2DModel.from(modelUrl, { autoInteract: false, autoUpdate: false });
+  app.stage.addChild(model);
+  model.anchor.set(0.5, 0.5);
+  model.position.set(W / 2, H / 2);
+  if (model.internalModel.eyeBlink) model.internalModel.eyeBlink = undefined;
+  return {
+    w: model.width, h: model.height,
+    expressions: Object.keys(model.internalModel.settings.expressions || {})
+  };
+};
+
+window.loadExprs = async function (url) {
+  EXPRS = await (await fetch(url)).json();
+  return Object.keys(EXPRS).length;
+};
+
+/* 直接改参数套表情：expressionManager 在 idle 动作下会被冲掉，手动 blend 更可控 */
+function applyExpr(name) {
+  const params = EXPRS[name];
+  if (!params) throw new Error('unknown expression: ' + name);
+  const core = model.internalModel.coreModel;
+  for (const p of params) {
+    const cur = core.getParameterValueById(p.id) || 0;
+    let v = cur;
+    if (p.blend === 'Add') v = cur + p.value;
+    else if (p.blend === 'Multiply') v = cur * p.value;
+    else v = p.value;
+    core.setParameterValueById(p.id, v);
+  }
+}
+
+
+/* 摸头：把模型自己的头/身体角度参数做一个「被摸头」的小循环（眯眼 + 歪头 + 低头） */
+window.drawPat = function (o) {
+  o = o || {};
+  model.scale.set(o.zoom || 1);
+  model.position.set(W / 2 + (o.dx || 0), H / 2 + (o.dy || 0));
+
+  for (let i = 0; i < 96; i++) model.update(16.6);      // 先让 idle 稳定，相位可复现
+  if (EXPRS['开心兴奋']) applyExpr('开心兴奋');          // 眯眼笑
+
+  const core = model.internalModel.coreModel;
+  core.setParameterValueById('ParamAngleZ', o.tilt || 0);     // 歪头
+  core.setParameterValueById('ParamAngleY', o.nod || 0);      // 低头
+  core.setParameterValueById('ParamAngleX', o.turn || 0);
+  core.setParameterValueById('ParamBodyAngleZ', (o.tilt || 0) * -0.25);
+  core.setParameterValueById('ParamEyeLOpen', o.eye == null ? 1 : o.eye);
+  core.setParameterValueById('ParamEyeROpen', o.eye == null ? 1 : o.eye);
+  app.render();
+  return { w: W, h: H };
+};
+
+window.draw = function (o) {
+  o = o || {};
+  model.scale.set(o.zoom || 1);
+  model.position.set(W / 2 + (o.dx || 0), H / 2 + (o.dy || 0));
+
+  // 先推进固定帧数让 idle 动作稳定（autoUpdate 关掉，相位可复现）
+  const frames = o.frames || 96;
+  for (let i = 0; i < frames; i++) model.update(16.6);
+
+  if (o.expr) applyExpr(o.expr);
+
+  if (o.closed) {
+    const core = model.internalModel.coreModel;
+    core.setParameterValueById('ParamEyeLOpen', 0);
+    core.setParameterValueById('ParamEyeROpen', 0);
+  }
+  app.render();
+  return { w: W, h: H };
+};
+</script>
+</body>
+</html>

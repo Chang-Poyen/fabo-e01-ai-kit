@@ -1,0 +1,293 @@
+===== cn.efrobot.speech =====
+-rw-rw---- system   system        150 2026-01-19 11:07 com.iflytek.id.xml
+-rw-rw---- system   system        132 2026-11-26 18:39 com.iflytek.msc.xml
+-rw-rw---- system   system        798 1970-01-02 08:13 control.xml
+-rw-rw---- system   system        122 2026-01-19 11:07 iflytek_state_cn.efrobot.speech.xml
+-rw-rw---- system   system     348160 1970-01-03 00:00 control.db
+-rw------- system   system      16928 1970-01-03 00:00 control.db-journal
+-rw------- system   system       3776 2026-01-19 11:07 HCI_AUTH
+-rw------- system   system        392 2026-01-19 11:07 HCI_USER_INFO
+drwx------ system   system            2026-01-19 11:07 msclib
+===== com.efrobot.appstore =====
+-rw-rw---- u0_a46   u0_a46        190 2026-01-19 10:15 control.xml
+-rw-rw---- u0_a46   u0_a46         65 2026-01-19 10:15 disk_entries_list_image_cache_-866178430.xml
+-rw-rw---- u0_a46   u0_a46       1218 1970-01-14 01:40 umeng_general_config.xml
+-rw-rw---- u0_a46   u0_a46      12288 2026-01-19 11:07 APPSTORE.db
+-rw------- u0_a46   u0_a46       8720 2026-01-19 11:07 APPSTORE.db-journal
+-rw-rw---- u0_a46   u0_a46      12288 2026-01-19 10:15 JIQIRENAPPDB.db
+-rw------- u0_a46   u0_a46       8720 2026-01-19 10:15 JIQIRENAPPDB.db-journal
+-rw-rw---- u0_a46   u0_a46      36864 1970-01-14 01:40 cc.db
+-rw------- u0_a46   u0_a46      12824 1970-01-14 01:40 cc.db-journal
+-rw-rw---- u0_a46   u0_a46      12288 2026-01-19 10:15 download.db
+-rw------- u0_a46   u0_a46       8720 2026-01-19 10:15 download.db-journal
+-rw------- u0_a46   u0_a46      28672 1970-01-14 01:40 ua.db
+-rw------- u0_a46   u0_a46      21032 1970-01-14 01:40 ua.db-journal
+-rw------- u0_a46   u0_a46         96 1970-01-14 01:40 exid.dat
+-rw------- u0_a46   u0_a46        164 1970-01-02 08:09 umeng_it.cache
+===== com.efrobot.bodyshow =====
+===== com.efrobot.cam.calibration =====
+===== com.efrobot.cam.show =====
+===== com.efrobot.customization.shop =====
+-rw-rw---- system   system        119 1970-01-02 08:00 control.xml
+-rw-rw---- system   system         65 1970-01-02 09:03 disk_entries_list_image_cache_-866178430.xml
+-rw-rw---- system   system      12288 1970-01-02 09:03 CUSTOMIZATION.db
+-rw------- system   system       8720 1970-01-02 09:03 CUSTOMIZATION.db-journal
+===== com.efrobot.dance =====
+-rw-rw---- u0_a49   u0_a49        711 1970-01-02 08:00 control.xml
+-rw-rw---- u0_a49   u0_a49      20480 1970-01-02 08:00 DANCE_INFO.db
+-rw------- u0_a49   u0_a49      12824 1970-01-02 08:00 DANCE_INFO.db-journal
+-rw-rw---- u0_a49   u0_a49      20480 2026-01-18 18:09 dance.db
+-rw------- u0_a49   u0_a49       8720 2026-01-18 18:09 dance.db-journal
+===== com.efrobot.diy =====
+-rw-rw---- u0_a52   u0_a52        154 2026-01-18 18:08 sp_file_diy.xml
+-rw-rw---- u0_a52   u0_a52      49152 1970-01-02 08:43 diy_table
+-rw------- u0_a52   u0_a52      29240 1970-01-02 08:43 diy_table-journal
+===== com.efrobot.englishteaching =====
+-rw-rw-rw- u0_a54   u0_a54        127 1970-01-02 09:38 control.xml
+-rw-rw---- u0_a54   u0_a54       1213 1970-01-06 22:57 umeng_general_config.xml
+-rw-rw---- u0_a54   u0_a54      36864 1970-01-06 22:57 cc.db
+-rw------- u0_a54   u0_a54      12824 1970-01-06 22:57 cc.db-journal
+-rw-rw---- u0_a54   u0_a54      20480 1970-01-02 09:38 englishteaching.db
+-rw------- u0_a54   u0_a54      12824 1970-01-02 09:38 englishteaching.db-journal
+-rw------- u0_a54   u0_a54      28672 1970-01-06 22:57 ua.db
+-rw------- u0_a54   u0_a54      21032 1970-01-06 22:57 ua.db-journal
+-rw------- u0_a54   u0_a54         96 1970-01-06 22:57 exid.dat
+-rw------- u0_a54   u0_a54        195 1970-01-02 09:35 umeng_it.cache
+===== com.efrobot.factorytools =====
+===== com.efrobot.household =====
+-rw-rw---- u0_a58   u0_a58        432 1970-01-02 08:00 control.xml
+-rw-rw---- u0_a58   u0_a58        162 1970-01-02 08:00 datastore.xml
+-rw-rw---- u0_a58   u0_a58       1209 1970-01-02 08:15 umeng_general_config.xml
+-rw-rw---- u0_a58   u0_a58      36864 1970-01-02 08:15 cc.db
+-rw------- u0_a58   u0_a58      12824 1970-01-02 08:15 cc.db-journal
+-rw-rw---- u0_a58   u0_a58      77824 2026-01-19 10:55 control.db
+-rw------- u0_a58   u0_a58       8720 2026-01-19 10:55 control.db-journal
+-rw------- u0_a58   u0_a58      28672 1970-01-02 08:15 ua.db
+-rw------- u0_a58   u0_a58      21032 1970-01-02 08:15 ua.db-journal
+-rw------- u0_a58   u0_a58         96 1970-01-02 08:15 exid.dat
+-rw------- u0_a58   u0_a58        195 1970-01-02 08:12 umeng_it.cache
+===== com.efrobot.launcher =====
+-rw-rw-rw- system   system        124 1970-01-02 08:03 common_data.xml
+-rw-rw---- system   system       1023 2026-11-26 18:39 control.xml
+-rw-rw---- system   system       1318 2026-01-19 11:04 umeng_general_config.xml
+-rw-rw---- system   system      36864 2026-01-19 11:04 cc.db
+-rw------- system   system      12824 2026-01-19 11:04 cc.db-journal
+-rw------- system   system      28672 2026-01-19 11:04 ua.db
+-rw------- system   system      21032 2026-01-19 11:04 ua.db-journal
+-rw------- system   system         96 2026-01-19 11:04 exid.dat
+-rw------- system   system        205 2026-01-18 18:11 umeng_it.cache
+===== com.efrobot.lower =====
+===== com.efrobot.pair =====
+-rw-rw---- u0_a53   u0_a53        287 1970-01-02 08:03 control.xml
+===== com.efrobot.productid =====
+===== com.efrobot.repast =====
+===== com.efrobot.robot.core =====
+-rw-rw---- system   system        878 2026-11-26 18:39 core_config.xml
+-rw-rw-r-- system   system        110 2026-01-18 18:08 core_config_readable.xml
+-rw-rw---- system   system      20480 1970-01-02 17:07 core_data.db
+-rw------- system   system       8720 1970-01-02 17:07 core_data.db-journal
+===== com.efrobot.robot.sdk.test =====
+===== com.efrobot.robot.services =====
+-rw-rw---- u0_a60   u0_a60        825 1970-01-04 07:09 control.xml
+-rw-rw---- u0_a60   u0_a60        404 1970-01-12 06:53 service.xml
+-rw-rw---- u0_a60   u0_a60      90112 2026-01-19 11:04 efrobot.db
+-rw------- u0_a60   u0_a60      12824 2026-11-26 18:40 efrobot.db-journal
+===== com.efrobot.robot.video =====
+-rw-rw---- system   system        205 2026-01-19 11:07 multidex.version.xml
+===== com.efrobot.robot_test =====
+===== com.efrobot.robot_test_procedure =====
+===== com.efrobot.sendemailfordebug =====
+===== com.efrobot.servicetest =====
+===== com.efrobot.settings =====
+-rw-rw---- system   system         65 1970-01-02 08:21 bluetooth_message_permission.xml
+-rw-rw---- system   system         65 1970-01-02 08:21 bluetooth_message_reject.xml
+-rw-rw---- system   system         65 1970-01-02 08:21 bluetooth_phonebook_permission.xml
+-rw-rw---- system   system         65 1970-01-02 08:21 bluetooth_phonebook_reject.xml
+-rw-rw---- system   system        193 1970-01-02 08:11 bluetooth_settings.xml
+-rw-rw---- system   system        554 1970-01-02 08:39 control.xml
+-rw-rw---- system   system         65 1970-01-02 08:10 dock_settings.xml
+-rw-rw-r-- system   system        113 2026-01-19 11:08 faceMode.xml
+-rw-rw---- system   system        205 2026-01-19 11:07 multidex.version.xml
+-rw-rw--w- system   system        156 1970-01-02 08:02 sleepStratTime.xml
+-rw-rw---- system   system        121 1970-01-02 08:39 sp_file_settings.xml
+-rw-rw---- system   system       1317 2026-01-19 11:04 umeng_general_config.xml
+-rw-rw---- system   system        114 2026-01-19 11:07 wifi_display.xml
+-rw-rw---- system   system      36864 2026-01-19 11:04 cc.db
+-rw------- system   system      12824 2026-01-19 11:04 cc.db-journal
+-rw-rw---- system   system      61440 1970-01-02 08:00 robotdata.db
+-rw------- system   system      16928 1970-01-02 08:00 robotdata.db-journal
+-rw------- system   system      28672 2026-01-19 11:04 ua.db
+-rw------- system   system      21032 2026-01-19 11:04 ua.db-journal
+-rw------- system   system         96 2026-01-19 11:04 exid.dat
+-rw------- system   system        205 2026-01-18 18:11 umeng_it.cache
+===== com.efrobot.setupwizard =====
+-rw-rw---- system   system        115 2026-01-18 18:08 control.xml
+-rw-rw---- system   system        190 2026-01-18 18:10 robotManager.xml
+-rw-rw---- system   system        740 2026-01-18 18:11 umeng_general_config.xml
+-rw-rw---- system   system      36864 2026-01-18 18:08 cc.db
+-rw------- system   system       8720 2026-01-18 18:08 cc.db-journal
+-rw-rw---- system   system      32768 2026-01-18 18:11 ua.db
+-rw------- system   system      16928 2026-01-18 18:11 ua.db-journal
+===== com.efrobot.sleepstory =====
+-rw-rw---- u0_a61   u0_a61        124 2026-01-19 11:07 control.xml
+-rw-rw---- u0_a61   u0_a61       1213 1970-01-06 22:07 umeng_general_config.xml
+-rw-rw---- u0_a61   u0_a61      36864 1970-01-06 22:07 cc.db
+-rw------- u0_a61   u0_a61      12824 1970-01-06 22:07 cc.db-journal
+-rw-rw---- u0_a61   u0_a61      20480 1970-01-03 00:00 sleepstory.db
+-rw------- u0_a61   u0_a61      12824 1970-01-03 00:00 sleepstory.db-journal
+-rw------- u0_a61   u0_a61      28672 1970-01-06 22:07 ua.db
+-rw------- u0_a61   u0_a61      21032 1970-01-06 22:07 ua.db-journal
+-rw------- u0_a61   u0_a61         96 1970-01-06 22:07 exid.dat
+-rw------- u0_a61   u0_a61        164 1970-01-02 09:38 umeng_it.cache
+===== com.efrobot.timing =====
+-rw-rw---- u0_a72   u0_a72        172 1970-01-02 08:16 control.xml
+-rw-rw---- u0_a72   u0_a72       1234 2026-11-26 18:39 umeng_general_config.xml
+-rw-rw---- u0_a72   u0_a72      36864 2026-11-26 18:39 cc.db
+-rw------- u0_a72   u0_a72      12824 2026-11-26 18:39 cc.db-journal
+-rw-rw---- u0_a72   u0_a72      24576 2026-01-19 10:55 timing.db
+-rw------- u0_a72   u0_a72       8720 2026-01-19 10:55 timing.db-journal
+-rw------- u0_a72   u0_a72      28672 2026-11-26 18:39 ua.db
+-rw------- u0_a72   u0_a72      16928 2026-11-26 18:39 ua.db-journal
+-rw------- u0_a72   u0_a72         96 2026-11-26 18:39 exid.dat
+-rw------- u0_a72   u0_a72        195 1970-01-02 08:16 umeng_it.cache
+===== com.efrobot.transfer =====
+-rw-rw---- system   system      12288 1970-01-02 08:12 efrobot.db
+-rw------- system   system       8720 1970-01-02 08:12 efrobot.db-journal
+-rw-rw---- system   system      24576 1970-01-02 08:12 transfer.db
+-rw------- system   system       8720 1970-01-02 08:12 transfer.db-journal
+-rw-rw---- system   system      12288 1970-01-02 08:12 transferdown.db
+-rw------- system   system       8720 1970-01-02 08:12 transferdown.db-journal
+===== com.efrobot.transferfile =====
+===== robot_test.efrobot.com.getrssi =====
+===== sdcard configs =====
+lrwxrwxrwx root     root              1970-01-01 09:00 sdcard -> /storage/emulated/legacy
+===== vendor =====
+-rw-r--r-- root     root        43022 2008-08-01 20:00 GT927_1030_D2A9.BIN
+-rw-r--r-- root     root         3488 2008-08-01 20:00 dfk520-5400.bin
+-rw-r--r-- root     root        10552 2008-08-01 20:00 mpu5400_self_test.bin
+-rw-r--r-- root     root      1199079 2008-08-01 20:00 8188eu.ko
+-rw-r--r-- root     root      2231322 2008-08-01 20:00 8723bs.ko
+-rw-r--r-- root     root        38949 2008-08-01 20:00 BCM4343B0.hcd
+-rw-r--r-- root     root       351359 2008-08-01 20:00 Module.symvers
+-rw-r--r-- root     root       133193 2008-08-01 20:00 actuator.ko
+-rw-r--r-- root     root       149895 2008-08-01 20:00 ad5820_act.ko
+-rw-r--r-- root     root       120934 2008-08-01 20:00 afa750.ko
+-rw-r--r-- root     root       175112 2008-08-01 20:00 akm8963.ko
+-rw-r--r-- root     root       166179 2008-08-01 20:00 ar0330.ko
+-rw-r--r-- root     root       178506 2008-08-01 20:00 arisc_test.ko
+-rw-r--r-- root     root       344457 2008-08-01 20:00 aw5306_ts.ko
+-rw-r--r-- root     root        40568 2008-08-01 20:00 bcm43438a0.hcd
+-rw-r--r-- root     root        33376 2008-08-01 20:00 bcm43438a1.hcd
+-rw-r--r-- root     root       215443 2008-08-01 20:00 bcm_btlpm.ko
+-rw-r--r-- root     root       829152 2008-08-01 20:00 bcmdhd.ko
+-rw-r--r-- root     root       147553 2008-08-01 20:00 bma250.ko
+-rw-r--r-- root     root       252713 2008-08-01 20:00 bmg160_gyr.ko
+-rw-r--r-- root     root       308851 2008-08-01 20:00 cci.ko
+-rw-r--r-- root     root          226 2008-08-01 20:00 config.txt
+-rw-r--r-- root     root      5301643 2008-08-01 20:00 disp.ko
+-rw-r--r-- root     root       147430 2008-08-01 20:00 dw9714_act.ko
+-rw-r--r-- root     root       382999 2008-08-01 20:00 ft5x_ts.ko
+-rw-r--r-- root     root       421001 2008-08-01 20:00 fw_bcm43436b0.bin
+-rw-r--r-- root     root       421001 2008-08-01 20:00 fw_bcm43436b0_apsta.bin
+-rw-r--r-- root     root       405428 2008-08-01 20:00 fw_bcm43438a0.bin
+-rw-r--r-- root     root       405428 2008-08-01 20:00 fw_bcm43438a0_apsta.bin
+-rw-r--r-- root     root       389380 2008-08-01 20:00 fw_bcm43438a0_p2p.bin
+-rw-r--r-- root     root       375348 2008-08-01 20:00 fw_bcm43438a1.bin
+-rw-r--r-- root     root       375348 2008-08-01 20:00 fw_bcm43438a1_apsta.bin
+-rw-r--r-- root     root       374608 2008-08-01 20:00 fw_bcm43438a1_p2p.bin
+-rw-r--r-- root     root       139911 2008-08-01 20:00 fxos8700.ko
+-rw-r--r-- root     root       185909 2008-08-01 20:00 gc0307.ko
+-rw-r--r-- root     root       183715 2008-08-01 20:00 gc0308.ko
+-rw-r--r-- root     root       183139 2008-08-01 20:00 gc0311.ko
+-rw-r--r-- root     root       184567 2008-08-01 20:00 gc0328.ko
+-rw-r--r-- root     root       183142 2008-08-01 20:00 gc0329.ko
+-rw-r--r-- root     root       188281 2008-08-01 20:00 gc2035.ko
+-rw-r--r-- root     root       188654 2008-08-01 20:00 gc2155.ko
+-rw-r--r-- root     root       164866 2008-08-01 20:00 gc5004.ko
+-rw-r--r-- root     root       165024 2008-08-01 20:00 gc5004_mipi.ko
+-rw-r--r-- root     root       417428 2008-08-01 20:00 gslX680.ko
+-rw-r--r-- root     root       264997 2008-08-01 20:00 gslX680new.ko
+-rw-r--r-- root     root       231015 2008-08-01 20:00 gspca_main.ko
+-rw-r--r-- root     root       184739 2008-08-01 20:00 gt2005.ko
+-rw-r--r-- root     root       353080 2008-08-01 20:00 gt818_ts.ko
+-rw-r--r-- root     root       143834 2008-08-01 20:00 gt82x.ko
+-rw-r--r-- root     root       455476 2008-08-01 20:00 gt9xxf_ts.ko
+-rw-r--r-- root     root       426797 2008-08-01 20:00 gt9xxnew_ts.ko
+-rw-r--r-- root     root       589117 2008-08-01 20:00 hdcp.ko
+-rw-r--r-- root     root       185722 2008-08-01 20:00 hi253.ko
+-rw-r--r-- root     root       249879 2008-08-01 20:00 icn83xx_ts.ko
+-rw-r--r-- root     root       167033 2008-08-01 20:00 imx214.ko
+-rw-r--r-- root     root       132635 2008-08-01 20:00 jsa1127.ko
+-rw-r--r-- root     root       143712 2008-08-01 20:00 jsa1212.ko
+-rw-r--r-- root     root       133061 2008-08-01 20:00 kionix_tiny.ko
+-rw-r--r-- root     root       162807 2008-08-01 20:00 l3gd20_gyr.ko
+-rw-r--r-- root     root       784920 2008-08-01 20:00 lcd.ko
+-rw-r--r-- root     root       171876 2008-08-01 20:00 lis3de_acc.ko
+-rw-r--r-- root     root       173388 2008-08-01 20:00 lis3dh_acc.ko
+-rw-r--r-- root     root       185091 2008-08-01 20:00 lsm303d.ko
+-rw-r--r-- root     root       143819 2008-08-01 20:00 ltr_501als.ko
+-rw-r--r-- root     root       188925 2008-08-01 20:00 mcs7830.ko
+-rw-r--r-- root     root       134807 2008-08-01 20:00 mma7660.ko
+-rw-r--r-- root     root       132653 2008-08-01 20:00 mma8452.ko
+-rw-r--r-- root     root       135605 2008-08-01 20:00 mma865x.ko
+-rw-r--r-- root     root       766273 2008-08-01 20:00 mpu6500.ko
+-rw-r--r-- root     root      1557430 2008-08-01 20:00 nand.ko
+-rw-r--r-- root     root          979 2008-08-01 20:00 nvram_ap6212.txt
+-rw-r--r-- root     root          948 2008-08-01 20:00 nvram_ap6212a.txt
+-rw-r--r-- root     root         1102 2008-08-01 20:00 nvram_ap6236.txt
+-rw-r--r-- root     root       168250 2008-08-01 20:00 ov12830.ko
+-rw-r--r-- root     root       169531 2008-08-01 20:00 ov13850.ko
+-rw-r--r-- root     root       172777 2008-08-01 20:00 ov16825.ko
+-rw-r--r-- root     root       184675 2008-08-01 20:00 ov2640.ko
+-rw-r--r-- root     root       278100 2008-08-01 20:00 ov5640.ko
+-rw-r--r-- root     root       167713 2008-08-01 20:00 ov5647.ko
+-rw-r--r-- root     root       168266 2008-08-01 20:00 ov5647_mipi.ko
+-rw-r--r-- root     root       167415 2008-08-01 20:00 ov5648.ko
+-rw-r--r-- root     root       167531 2008-08-01 20:00 ov5650.ko
+-rw-r--r-- root     root       188386 2008-08-01 20:00 ov7736.ko
+-rw-r--r-- root     root       170348 2008-08-01 20:00 ov8825.ko
+-rw-r--r-- root     root       146843 2008-08-01 20:00 ov8825_act.ko
+-rw-r--r-- root     root       169564 2008-08-01 20:00 ov8850.ko
+-rw-r--r-- root     root       170322 2008-08-01 20:00 ov8858.ko
+-rw-r--r-- root     root       171385 2008-08-01 20:00 ov8858_4lane.ko
+-rw-r--r-- root     root      5143629 2008-08-01 20:00 pvrsrvkm.ko
+-rw-r--r-- root     root       189743 2008-08-01 20:00 qf9700.ko
+-rw-r--r-- root     root       205646 2008-08-01 20:00 rtl8150.ko
+-rw-r--r-- root     root       189655 2008-08-01 20:00 rtl_bluesleep.ko
+-rw-r--r-- root     root       165591 2008-08-01 20:00 s5k4e1.ko
+-rw-r--r-- root     root       166466 2008-08-01 20:00 s5k4e1_mipi.ko
+-rw-r--r-- root     root       208765 2008-08-01 20:00 s5k4ec.ko
+-rw-r--r-- root     root       208416 2008-08-01 20:00 s5k4ec_mipi.ko
+-rw-r--r-- root     root        27686 2008-08-01 20:00 scsi_wait_scan.ko
+-rw-r--r-- root     root       185922 2008-08-01 20:00 sp0718.ko
+-rw-r--r-- root     root       183489 2008-08-01 20:00 sp0838.ko
+-rw-r--r-- root     root       184325 2008-08-01 20:00 sp2518.ko
+-rw-r--r-- root     root       183634 2008-08-01 20:00 sp2519.ko
+-rw-r--r-- root     root       165258 2008-08-01 20:00 sp5408.ko
+-rw-r--r-- root     root       252007 2008-08-01 20:00 ss.ko
+-rw-r--r-- root     root       107346 2008-08-01 20:00 sunxi-ir-rx.ko
+-rw-r--r-- root     root        85477 2008-08-01 20:00 sunxi-ir-tx.ko
+-rw-r--r-- root     root        65234 2008-08-01 20:00 sunxi-led.ko
+-rw-r--r-- root     root        59938 2008-08-01 20:00 sunxi-vibrator.ko
+-rw-r--r-- root     root        97884 2008-08-01 20:00 sunxi-vol.ko
+-rw-r--r-- root     root       186500 2008-08-01 20:00 sunxi_dma_test.ko
+-rw-r--r-- root     root       421766 2008-08-01 20:00 sunxi_fd.ko
+-rw-r--r-- root     root       276621 2008-08-01 20:00 sunxi_gmac.ko
+-rw-r--r-- root     root       152052 2008-08-01 20:00 sunxi_pinctrl_test.ko
+-rw-r--r-- root     root       231908 2008-08-01 20:00 sunxi_schw.ko
+-rw-r--r-- root     root       161358 2008-08-01 20:00 sunxi_timer_test.ko
+-rw-r--r-- root     root       152983 2008-08-01 20:00 sw-device.ko
+-rw-r--r-- root     root       166347 2008-08-01 20:00 t8et5.ko
+-rw-r--r-- root     root        95425 2008-08-01 20:00 tps6507x-ts.ko
+-rw-r--r-- root     root       134138 2008-08-01 20:00 tu_ts.ko
+-rw-r--r-- root     root      1192480 2008-08-01 20:00 uvcvideo.ko
+-rw-r--r-- root     root        80926 2008-08-01 20:00 vfe_os.ko
+-rw-r--r-- root     root       192135 2008-08-01 20:00 vfe_subdev.ko
+-rw-r--r-- root     root      1067307 2008-08-01 20:00 vfe_v4l2.ko
+-rw-r--r-- root     root       155347 2008-08-01 20:00 videobuf-core.ko
+-rw-r--r-- root     root       118387 2008-08-01 20:00 videobuf-dma-contig.ko
+-rw-r--r-- root     root       158210 2008-08-01 20:00 videobuf2-core.ko
+-rw-r--r-- root     root       106772 2008-08-01 20:00 videobuf2-memops.ko
+-rw-r--r-- root     root        99286 2008-08-01 20:00 videobuf2-vmalloc.ko
+-rwxr-xr-x root     shell        5416 2008-08-01 20:00 pvrsrvctl
+===== DONE =====

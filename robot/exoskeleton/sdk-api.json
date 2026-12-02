@@ -1,0 +1,1797 @@
+{
+ "robot_state_getters": [
+  "getAesKey",
+  "getArmSN",
+  "getArmVersion",
+  "getBatteryLevel",
+  "getBatteryState",
+  "getBatteryVoltage",
+  "getBindChargingPile",
+  "getBootUpReason",
+  "getBuildMapState",
+  "getChargingPileDate",
+  "getChargingPileElectric",
+  "getChargingPileFrequency",
+  "getChargingPileId",
+  "getChargingPileLimit",
+  "getChargingPileNum",
+  "getChargingPileSN",
+  "getChargingPileVersion",
+  "getChargingPileVoltage",
+  "getDanceState",
+  "getDiyState",
+  "getElectric",
+  "getHasConnectedPile",
+  "getHeadActivePassiveState",
+  "getHeadAngle",
+  "getHeadKeyState",
+  "getHeadMotorElectricity",
+  "getHeadState",
+  "getHumidity",
+  "getInitInfraredState",
+  "getLastPackageName",
+  "getLeftWheelActivePassiveState",
+  "getLeftWheelDirection",
+  "getLeftWheelMotorElectricity",
+  "getLeftWheelSpeed",
+  "getLeftWheelState",
+  "getLeftWheelSuspendState",
+  "getLeftWingActivePassiveState",
+  "getLeftWingAngle",
+  "getLeftWingState",
+  "getLinuxSaveNumber",
+  "getMainBoardPower",
+  "getMapState",
+  "getMaskState",
+  "getMaskStateSwitch",
+  "getMotorDriverSN",
+  "getMotorDriverVersion",
+  "getMotorPower",
+  "getNavigationScene",
+  "getNavigationState",
+  "getOldChargingPileVersion",
+  "getPadPower",
+  "getPeculiarSmell",
+  "getPm2_5",
+  "getPowerKeyState",
+  "getProjectorBluePlus",
+  "getProjectorFactoryInfoAndVersion",
+  "getProjectorGreenPlus",
+  "getProjectorHotCloseTime",
+  "getProjectorPower",
+  "getProjectorPrepareComplete",
+  "getProjectorRedPlus",
+  "getProjectorState",
+  "getProjectorState3dModel",
+  "getProjectorTemperatureState",
+  "getPublicKey",
+  "getPurifierFanSpeed",
+  "getPurifierState",
+  "getPurifierWorkTime",
+  "getRightWheelActivePassiveState",
+  "getRightWheelDirection",
+  "getRightWheelMotorElectricity",
+  "getRightWheelSpeed",
+  "getRightWheelState",
+  "getRightWheelSuspendState",
+  "getRightWingActivePassiveState",
+  "getRightWingAngle",
+  "getRightWingState",
+  "getRobotDiagnosisCmdOnOff",
+  "getRobotLocation",
+  "getRobotMD5State",
+  "getRobotMemberCountDownTime",
+  "getRobotMemberState",
+  "getRobotName",
+  "getRobotNumber",
+  "getRobotStateWheelElectricity",
+  "getRobotTimeDifference",
+  "getRobotUpLoadPath",
+  "getRobotUpLoadPathPrepare",
+  "getRobotUpLoadSwitchState",
+  "getRobotVersion",
+  "getSettingWheelsState",
+  "getSosKeyState",
+  "getSpeechModel",
+  "getSpeechModelTiming",
+  "getTemperature",
+  "getToken",
+  "getTrayState",
+  "getUltSN",
+  "getUltVersion",
+  "getUpdateCurrentState",
+  "getVersionLegality",
+  "getVideoService",
+  "getWheelCalibrationFeedback",
+  "getWheelFeedback",
+  "getWingMotorElectricity"
+ ],
+ "managers": {
+  "WheelManager": [
+   {
+    "name": "customLeftWheel",
+    "args": "II",
+    "ret": "V"
+   },
+   {
+    "name": "customRightWheel",
+    "args": "II",
+    "ret": "V"
+   },
+   {
+    "name": "dispatchFeedBack",
+    "args": "[B",
+    "ret": "V"
+   },
+   {
+    "name": "executeAngleTask",
+    "args": "Ljava/lang/String;Ljava/lang/String;I",
+    "ret": "V"
+   },
+   {
+    "name": "executeDistanceTask",
+    "args": "Ljava/lang/String;Ljava/lang/String;I",
+    "ret": "V"
+   },
+   {
+    "name": "executeFeedBack",
+    "args": "Ljava/lang/String;I",
+    "ret": "V"
+   },
+   {
+    "name": "executeSingleWheelTask",
+    "args": "Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "executeTask",
+    "args": "Ljava/lang/String;Ljava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/WheelManager;"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "getWheelFeedBackCodes",
+    "args": "Lcom/efrobot/library/task/WheelManager$WheelFeedBackCallBack;",
+    "ret": "V"
+   },
+   {
+    "name": "moveBack",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "moveBack",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "moveFront",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "moveFront",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "moveLeft",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "moveLeft",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "moveRight",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "moveRight",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "moveToBackByDistance",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "moveToBackByDistance",
+    "args": "II",
+    "ret": "V"
+   },
+   {
+    "name": "moveToFrontByDistance",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "moveToFrontByDistance",
+    "args": "II",
+    "ret": "V"
+   },
+   {
+    "name": "moveToLeftByAngle",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "moveToLeftByAngle",
+    "args": "II",
+    "ret": "V"
+   },
+   {
+    "name": "moveToRightByAngle",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "moveToRightByAngle",
+    "args": "II",
+    "ret": "V"
+   },
+   {
+    "name": "setWheelFeedBackState",
+    "args": "Lcom/efrobot/library/task/InfraredManager$BACK_STATUS;",
+    "ret": "V"
+   },
+   {
+    "name": "stop",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "unRegisterWheelFeedBack",
+    "args": "",
+    "ret": "V"
+   }
+  ],
+  "HeadManager": [
+   {
+    "name": "executePositionTask",
+    "args": "ILjava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "executeTask",
+    "args": "Ljava/lang/String;Ljava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/HeadManager;"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "moveLeft",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "moveLeft",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "moveRight",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "moveRight",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "moveToByAngle",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "moveToByAngle",
+    "args": "II",
+    "ret": "V"
+   },
+   {
+    "name": "query",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "stop",
+    "args": "",
+    "ret": "V"
+   }
+  ],
+  "WingManager": [
+   {
+    "name": "executeDoubleWingTask",
+    "args": "Ljava/lang/String;ILjava/lang/String;ILjava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "executeTask",
+    "args": "ILjava/lang/String;ILjava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/WingManager;"
+   },
+   {
+    "name": "getMoveStr",
+    "args": "I",
+    "ret": "Ljava/lang/String;"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "moveDown",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "moveDown",
+    "args": "II",
+    "ret": "V"
+   },
+   {
+    "name": "moveToByAngle",
+    "args": "II",
+    "ret": "V"
+   },
+   {
+    "name": "moveToByAngle",
+    "args": "III",
+    "ret": "V"
+   },
+   {
+    "name": "moveUp",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "moveUp",
+    "args": "II",
+    "ret": "V"
+   },
+   {
+    "name": "query",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "setDoubleWingMoveWay",
+    "args": "ILjava/lang/String;ILjava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "stop",
+    "args": "I",
+    "ret": "V"
+   }
+  ],
+  "ProjectorManager": [
+   {
+    "name": "change3D2DModel",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "changeBluePlus",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "changeBrightness",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "changeColorTemp",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "changeContrast",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "changeGreenPlus",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "changeRedPlus",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "changeResolution",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "close",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "closeProjector",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "executeTask",
+    "args": "Ljava/lang/String;Ljava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/ProjectorManager;"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "horizontalLeftOverturn",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "horizontalRightOverturn",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "keystoneCorrection",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "open",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "read3DModel",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "sendGetFactoryInfoAndVersion",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "verticalDownOverturn",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "verticalUpOverturn",
+    "args": "",
+    "ret": "V"
+   }
+  ],
+  "PurifierManager": [
+   {
+    "name": "close",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "executeTask",
+    "args": "Ljava/lang/String;Ljava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/PurifierManager;"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "open",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "query",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "resetRunTime",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "setFanSpeed",
+    "args": "I",
+    "ret": "V"
+   }
+  ],
+  "InfraredManager": [
+   {
+    "name": "dispatchGetInfraredThresholdData",
+    "args": "[B",
+    "ret": "V"
+   },
+   {
+    "name": "dispatchInfraredData",
+    "args": "I[B",
+    "ret": "V"
+   },
+   {
+    "name": "dispatchInfraredFeedBackParams",
+    "args": "[B",
+    "ret": "V"
+   },
+   {
+    "name": "dispatchInfraredInitData",
+    "args": "[B",
+    "ret": "V"
+   },
+   {
+    "name": "dispatchInitResult",
+    "args": "[B",
+    "ret": "V"
+   },
+   {
+    "name": "executeInfraredTask",
+    "args": "Ljava/lang/String;[B",
+    "ret": "V"
+   },
+   {
+    "name": "executeInitInfrared",
+    "args": "Ljava/lang/String;",
+    "ret": "Z"
+   },
+   {
+    "name": "executeSetInfraredTask",
+    "args": "Ljava/lang/String;[F",
+    "ret": "V"
+   },
+   {
+    "name": "format",
+    "args": "I",
+    "ret": "Ljava/lang/String;"
+   },
+   {
+    "name": "getInfraredInitParams",
+    "args": "Lcom/efrobot/library/task/InfraredManager$OnInfraredInitParamsCallBack;",
+    "ret": "V"
+   },
+   {
+    "name": "getInfraredThresholdParams",
+    "args": "Lcom/efrobot/library/task/InfraredManager$OnInfraredThresholdCallBack;",
+    "ret": "V"
+   },
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/InfraredManager;"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "registerGetInfrareParamsListener",
+    "args": "Lcom/efrobot/library/task/InfraredManager$OnBaseInfraredListener;",
+    "ret": "V"
+   },
+   {
+    "name": "registerInfraredThreSholdListener",
+    "args": "Lcom/efrobot/library/task/InfraredManager$OnBaseInfraredListener;",
+    "ret": "V"
+   },
+   {
+    "name": "registerOnInfraredFeedBackListener",
+    "args": "Lcom/efrobot/library/task/InfraredManager$OnInfraredThresholdFeedBackCallBack;",
+    "ret": "V"
+   },
+   {
+    "name": "registerOnInfraredListener",
+    "args": "ILcom/efrobot/library/task/InfraredManager$OnBaseInfraredListener;",
+    "ret": "V"
+   },
+   {
+    "name": "setInfraredThreSholdData",
+    "args": "[F",
+    "ret": "V"
+   },
+   {
+    "name": "setInfraredThresholdFeedBack",
+    "args": "Lcom/efrobot/library/task/InfraredManager$BACK_STATUS;",
+    "ret": "V"
+   },
+   {
+    "name": "setInfraredThresholdFeedBack",
+    "args": "Lcom/efrobot/library/task/InfraredManager$BACK_STATUS;Lcom/efrobot/library/task/InfraredManager$OnInfraredThresholdFeedBackCallBack;",
+    "ret": "V"
+   },
+   {
+    "name": "startInitInfrared",
+    "args": "Lcom/efrobot/library/task/InfraredManager$InitInfraredCallBack;",
+    "ret": "V"
+   },
+   {
+    "name": "unRegisterInfraredInitListener",
+    "args": "Lcom/efrobot/library/task/InfraredManager$OnInfraredInitParamsCallBack;",
+    "ret": "V"
+   },
+   {
+    "name": "unRegisterInfraredListener",
+    "args": "[I",
+    "ret": "V"
+   },
+   {
+    "name": "unRegisterOnInfraredFeedBackListener",
+    "args": "",
+    "ret": "V"
+   }
+  ],
+  "UltrasonicTaskManager": [
+   {
+    "name": "checkMoveByUltrasonic",
+    "args": "ZILcom/efrobot/library/RobotManager$OnGetUltrasonicCallBack;",
+    "ret": "V"
+   },
+   {
+    "name": "controlUltrasonic",
+    "args": "ZILcom/efrobot/library/RobotManager$OnGetUltrasonicCallBack;",
+    "ret": "V"
+   },
+   {
+    "name": "getInitUltState",
+    "args": "Lcom/efrobot/library/RobotManager$OnGetUltrasonicCallBack;",
+    "ret": "V"
+   },
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/UltrasonicTaskManager;"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "sendByteData",
+    "args": "[B",
+    "ret": "V"
+   },
+   {
+    "name": "startInitUltState",
+    "args": "ZLcom/efrobot/library/RobotManager$OnGetUltrasonicCallBack;",
+    "ret": "V"
+   }
+  ],
+  "SafeCheckManager": [
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/SafeCheckManager;"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "initSafeCheckState",
+    "args": "Landroid/content/Context;",
+    "ret": "Lcom/efrobot/library/model/SafetyCheckModel;"
+   },
+   {
+    "name": "sendByteData",
+    "args": "[B",
+    "ret": "V"
+   }
+  ],
+  "NavigationManager": [
+   {
+    "name": "OnMarkDoor",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "connectChargingPile",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "continueNavigation",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "deleteDoor",
+    "args": "Ljava/lang/String;Lcom/efrobot/library/task/NavigationManager$OnDeleteDoorResultListener;",
+    "ret": "V"
+   },
+   {
+    "name": "deleteMap",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnDeleteMapResultListener;",
+    "ret": "V"
+   },
+   {
+    "name": "dispatchFindChargingPile",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "dispatchNavigationFailState",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "dispatchNavigationState",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "dispatchRobotData",
+    "args": "[B",
+    "ret": "V"
+   },
+   {
+    "name": "executeMapTask",
+    "args": "Ljava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "executeMapTask",
+    "args": "Ljava/lang/String;Lorg/json/JSONObject;",
+    "ret": "V"
+   },
+   {
+    "name": "executeTask",
+    "args": "Ljava/lang/String;Ljava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/NavigationManager;"
+   },
+   {
+    "name": "getRobotLocation",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnLocationChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "getRobotLocationAndJudgementIsOut",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnLocationChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "goToCharging",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "goToCharging",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnNavigationStateChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "goToCharging",
+    "args": "ZLcom/efrobot/library/task/NavigationManager$OnNavigationStateChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "goToChargingWithoutMap",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "goToChargingWithoutMap",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnNavigationStateChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "handleMessage",
+    "args": "Landroid/os/Message;",
+    "ret": "V"
+   },
+   {
+    "name": "optimizationMapEnd",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnOptimizationMapEndResultListener;",
+    "ret": "V"
+   },
+   {
+    "name": "outChargingPile",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "outChargingPile",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnNavigationStateChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "pauseNavigation",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "printListener",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "queryChargingPileState",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "queryChargingPileState",
+    "args": "Lcom/efrobot/library/RobotManager$OnChargingStateCallBack;",
+    "ret": "V"
+   },
+   {
+    "name": "queryLocationIsSuitNavigation",
+    "args": "ILcom/efrobot/library/task/NavigationManager$OnLocationIsNavigationListener;",
+    "ret": "V"
+   },
+   {
+    "name": "queryMapStatus",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "registeEnvironmentInFoChangeListener",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnEnvironmentInFoChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "registerGlobalOnNavigationCameraListener",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnNavigationCameraListener;",
+    "ret": "V"
+   },
+   {
+    "name": "registerLocationChangeListener",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnLocationChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "registerLocationChangeListener",
+    "args": "ZLcom/efrobot/library/task/NavigationManager$OnLocationChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "registerLocationIsNavigationListener",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnLocationIsNavigationListener;",
+    "ret": "V"
+   },
+   {
+    "name": "registerOnDoorMarkListener",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnDoorMarkListener;",
+    "ret": "V"
+   },
+   {
+    "name": "registerOnNavigationCameraListener",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnNavigationCameraListener;",
+    "ret": "V"
+   },
+   {
+    "name": "registerOnNavigationStateChangeListener",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnNavigationStateChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "registerOnNavigationStateChangeListener",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnNavigationStateChangeListener;Z",
+    "ret": "V"
+   },
+   {
+    "name": "registerOnReceiveNavigationOrderListener",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnReceiveNavigationOrderListener;",
+    "ret": "V"
+   },
+   {
+    "name": "registerRelativeChangePileLocationChangeListener",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnRelativeChangePileLocationChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "registerRelativeLocationChangeListener",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnRelativeLocationChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "resetLocation",
+    "args": "FFF",
+    "ret": "V"
+   },
+   {
+    "name": "resetOdometer",
+    "args": "FF",
+    "ret": "V"
+   },
+   {
+    "name": "searchChargingPile",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnSearchChargingPileResult;",
+    "ret": "V"
+   },
+   {
+    "name": "sendDoorInformation",
+    "args": "IFFFLcom/efrobot/library/task/NavigationManager$OnSendMapDoorInformationResultListener;",
+    "ret": "V"
+   },
+   {
+    "name": "sendMapDoorCount",
+    "args": "IILcom/efrobot/library/task/NavigationManager$OnSendMapDoorSumResultListener;",
+    "ret": "V"
+   },
+   {
+    "name": "sendMapEditData",
+    "args": "Lorg/json/JSONObject;Lcom/efrobot/library/task/NavigationManager$OnSendMapEditDataResultListener;",
+    "ret": "V"
+   },
+   {
+    "name": "sendMapGirdInformation",
+    "args": "IILcom/efrobot/library/task/NavigationManager$OnSendMapGirdInformationResultListener;",
+    "ret": "V"
+   },
+   {
+    "name": "startDWATest",
+    "args": "FFF",
+    "ret": "V"
+   },
+   {
+    "name": "startNavigation",
+    "args": "FFF",
+    "ret": "V"
+   },
+   {
+    "name": "startNavigation",
+    "args": "FFFLcom/efrobot/library/task/NavigationManager$OnNavigationStateChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "startQueryChangePileLocation",
+    "args": "ILcom/efrobot/library/task/NavigationManager$OnRelativeChangePileLocationChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "startQueryRelativeLocation",
+    "args": "IILcom/efrobot/library/task/NavigationManager$OnRelativeLocationChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "startRequestLocation",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "startRequestLocation",
+    "args": "IIILcom/efrobot/library/task/NavigationManager$OnLocationChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "startRequestLocation",
+    "args": "ILcom/efrobot/library/task/NavigationManager$OnLocationChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "startRequestLocationAndJudgementIsOut",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "startRequestLocationAndJudgementIsOut",
+    "args": "IIILcom/efrobot/library/task/NavigationManager$OnLocationChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "startRequestLocationAndJudgementIsOut",
+    "args": "ILcom/efrobot/library/task/NavigationManager$OnLocationChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "stop",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "stopRequestLocation",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "stopRequestLocationAndJudgementIsOut",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "throughDoorWithoutMap",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "throughDoorWithoutMap",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnNavigationStateChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "unOnReceiveNavigationOrderListener",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "unRegisteEnvironmentInFoChangeListener",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "unRegisterGlobalOnNavigationCameraListener",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "unRegisterLocationChangeListener",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "unRegisterOnDoorMarkListenerListener",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "unRegisterOnNavigationCameraListener",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "unRegisterOnNavigationStateChangeListener",
+    "args": "Lcom/efrobot/library/task/NavigationManager$OnNavigationStateChangeListener;",
+    "ret": "V"
+   },
+   {
+    "name": "unRegisterRelativeChangePileLocationChangeListener",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "unRegisterRelativeLocationChangeListener",
+    "args": "",
+    "ret": "V"
+   }
+  ],
+  "ChargingPileManager": [
+   {
+    "name": "bindChargingPile",
+    "args": "Lcom/efrobot/library/task/ChargingPileManager$ChargingPileBean;",
+    "ret": "V"
+   },
+   {
+    "name": "connect",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "disconnect",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "disconnect",
+    "args": "Lcom/efrobot/library/RobotManager$OnGetBatteryStateCallBack;",
+    "ret": "V"
+   },
+   {
+    "name": "dispatchRobotData",
+    "args": "[B",
+    "ret": "V"
+   },
+   {
+    "name": "executeOrder",
+    "args": "Lcom/efrobot/library/task/ChargingPileManager$ChargingPileBean;Ljava/lang/String;Ljava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "executeOrder",
+    "args": "Ljava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "executeOrder",
+    "args": "Ljava/lang/String;Ljava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "executeOrder",
+    "args": "Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "format",
+    "args": "I",
+    "ret": "Ljava/lang/String;"
+   },
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/ChargingPileManager;"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "queryBindChargingPile",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "queryChargingPileState",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "searchChargingPile",
+    "args": "Lcom/efrobot/library/task/ChargingPileManager$OnSearchChargingPileResultListener;",
+    "ret": "V"
+   },
+   {
+    "name": "stopChargingPile",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "turnOffLight",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "turnOffLight",
+    "args": "Lcom/efrobot/library/task/ChargingPileManager$ChargingPileBean;",
+    "ret": "V"
+   },
+   {
+    "name": "turnOnLight",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "turnOnLight",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "turnOnLight",
+    "args": "Lcom/efrobot/library/task/ChargingPileManager$ChargingPileBean;",
+    "ret": "V"
+   },
+   {
+    "name": "turnOnLight",
+    "args": "Lcom/efrobot/library/task/ChargingPileManager$ChargingPileBean;I",
+    "ret": "V"
+   },
+   {
+    "name": "unBindChargingPile",
+    "args": "",
+    "ret": "V"
+   }
+  ],
+  "ControlManager": [
+   {
+    "name": "getCameraParams",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/ControlManager;"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "reboot",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "rebootPower",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "rebootPower",
+    "args": "J",
+    "ret": "V"
+   },
+   {
+    "name": "setLightBeltBrightness",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "setRobotNumber",
+    "args": "Ljava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "shutDown",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "shutDownPower",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "shutDownPower",
+    "args": "J",
+    "ret": "V"
+   },
+   {
+    "name": "sleep",
+    "args": "J",
+    "ret": "V"
+   }
+  ],
+  "DanceManager": [
+   {
+    "name": "dance",
+    "args": "Ljava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "dance",
+    "args": "Ljava/lang/String;Lcom/efrobot/library/task/DanceManager$OnDanceTaskExecuteListener;",
+    "ret": "V"
+   },
+   {
+    "name": "dispatchListenerData",
+    "args": "[BLjava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/DanceManager;"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "reset",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "stop",
+    "args": "",
+    "ret": "V"
+   }
+  ],
+  "SpeechGroupManager": [
+   {
+    "name": "dispatchListenerData",
+    "args": "[BLjava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "execute",
+    "args": "Ljava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "execute",
+    "args": "Ljava/lang/String;Lcom/efrobot/library/task/SpeechGroupManager$OnGroupTaskExecuteListener;",
+    "ret": "V"
+   },
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/SpeechGroupManager;"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "reset",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "stop",
+    "args": "",
+    "ret": "V"
+   }
+  ],
+  "GroupManager": [
+   {
+    "name": "dispatchListenerData",
+    "args": "[BLjava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "execute",
+    "args": "Ljava/lang/String;",
+    "ret": "V"
+   },
+   {
+    "name": "execute",
+    "args": "Ljava/lang/String;Lcom/efrobot/library/task/GroupManager$OnGroupTaskExecuteListener;",
+    "ret": "V"
+   },
+   {
+    "name": "execute",
+    "args": "Ljava/lang/String;Lcom/efrobot/library/task/SpeechGroupManager$OnGroupTaskExecuteListener;",
+    "ret": "V"
+   },
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/GroupManager;"
+   },
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/SpeechGroupManager;"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "removeAllListener",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "removeListener",
+    "args": "Lcom/efrobot/library/task/GroupManager$OnGroupTaskExecuteListener;",
+    "ret": "V"
+   },
+   {
+    "name": "reset",
+    "args": "",
+    "ret": "V"
+   },
+   {
+    "name": "stop",
+    "args": "",
+    "ret": "V"
+   }
+  ],
+  "CustomTaskManager": [
+   {
+    "name": "format",
+    "args": "I",
+    "ret": "Ljava/lang/String;"
+   },
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/CustomTaskManager;"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "putByte",
+    "args": "B",
+    "ret": "V"
+   },
+   {
+    "name": "putByte",
+    "args": "F",
+    "ret": "V"
+   },
+   {
+    "name": "putByte",
+    "args": "II",
+    "ret": "V"
+   },
+   {
+    "name": "sendByteData",
+    "args": "[B",
+    "ret": "V"
+   },
+   {
+    "name": "sendCameraData",
+    "args": "IIII[F",
+    "ret": "V"
+   },
+   {
+    "name": "sendDeadFloatData",
+    "args": "III[F",
+    "ret": "V"
+   },
+   {
+    "name": "sendFeedBack",
+    "args": "IIII",
+    "ret": "V"
+   },
+   {
+    "name": "sendFloatData",
+    "args": "II[F",
+    "ret": "V"
+   },
+   {
+    "name": "sendInfraredStatus",
+    "args": "III",
+    "ret": "V"
+   },
+   {
+    "name": "sendInit",
+    "args": "IIII",
+    "ret": "V"
+   },
+   {
+    "name": "sendIntData",
+    "args": "III",
+    "ret": "V"
+   },
+   {
+    "name": "sendIntData",
+    "args": "II[I",
+    "ret": "V"
+   },
+   {
+    "name": "sendIntMapData",
+    "args": "III",
+    "ret": "V"
+   },
+   {
+    "name": "sendPurifierRunTime",
+    "args": "III",
+    "ret": "V"
+   },
+   {
+    "name": "sendStopData",
+    "args": "II",
+    "ret": "V"
+   }
+  ],
+  "DiagnosisCmdManager": [
+   {
+    "name": "diagnosisCmdOnOff",
+    "args": "I",
+    "ret": "V"
+   },
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/DiagnosisCmdManager;"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "sendByteData",
+    "args": "[B",
+    "ret": "V"
+   }
+  ],
+  "ConfigManager": [
+   {
+    "name": "getInstance",
+    "args": "Lcom/efrobot/library/RobotManager;",
+    "ret": "Lcom/efrobot/library/task/ConfigManager;"
+   },
+   {
+    "name": "getTaskType",
+    "args": "",
+    "ret": "I"
+   },
+   {
+    "name": "sendByteData",
+    "args": "[B",
+    "ret": "V"
+   },
+   {
+    "name": "setLogUpload",
+    "args": "I",
+    "ret": "V"
+   }
+  ]
+ },
+ "robot_actions": [
+  {
+   "name": "bytesToInt",
+   "args": "[B",
+   "ret": "I"
+  },
+  {
+   "name": "clearWheelElectricityState",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "connectRobotControlService",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "enterBuildingMap",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "enterDance",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "enterDiy",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "enterLoseWay",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "enterNavigationFailVoicePrompt",
+   "args": "I",
+   "ret": "V"
+  },
+  {
+   "name": "enterNavigationScene",
+   "args": "I",
+   "ret": "V"
+  },
+  {
+   "name": "enterPreBuildMap",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "enterSpeechModel",
+   "args": "I",
+   "ret": "V"
+  },
+  {
+   "name": "enterSpeechModelTiming",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "enterVideoService",
+   "args": "I",
+   "ret": "V"
+  },
+  {
+   "name": "execute",
+   "args": "ILjava/lang/String;",
+   "ret": "V"
+  },
+  {
+   "name": "execute",
+   "args": "I[B",
+   "ret": "V"
+  },
+  {
+   "name": "exitBuildMap",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "exitDance",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "exitDiy",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "exitLoseWay",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "exitNavigationFailVoicePrompt",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "exitNavigationScene",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "exitSpeechModel",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "exitSpeechModelTiming",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "exitVideoService",
+   "args": "",
+   "ret": "V"
+  },
+  {
+   "name": "format",
+   "args": "I",
+   "ret": "Ljava/lang/String;"
+  },
+  {
+   "name": "handleMessage",
+   "args": "Landroid/os/Message;",
+   "ret": "V"
+  },
+  {
+   "name": "hasConnect",
+   "args": "",
+   "ret": "Z"
+  },
+  {
+   "name": "hasMap",
+   "args": "",
+   "ret": "Z"
+  },
+  {
+   "name": "intToBytes",
+   "args": "I",
+   "ret": "[B"
+  },
+  {
+   "name": "isCanOpenPurifier",
+   "args": "",
+   "ret": "Z"
+  },
+  {
+   "name": "notifyReceiveRobotMessageListener",
+   "args": "Lcom/efrobot/library/conn/RobotMessage;",
+   "ret": "V"
+  },
+  {
+   "name": "parseReceiveRobotMessage",
+   "args": "Lcom/efrobot/library/conn/RobotMessage;",
+   "ret": "V"
+  },
+  {
+   "name": "queryAutoCheckInfo",
+   "args": "Lcom/efrobot/library/RobotManager$AutoCheckResult;",
+   "ret": "V"
+  },
+  {
+   "name": "setAESKey",
+   "args": "Ljava/lang/String;",
+   "ret": "V"
+  },
+  {
+   "name": "setMaskStateSwitch",
+   "args": "I",
+   "ret": "V"
+  },
+  {
+   "name": "setPublicKey",
+   "args": "Ljava/lang/String;",
+   "ret": "V"
+  },
+  {
+   "name": "setRobotMemberCountDownTime",
+   "args": "J",
+   "ret": "V"
+  },
+  {
+   "name": "setRobotName",
+   "args": "Ljava/lang/String;",
+   "ret": "V"
+  },
+  {
+   "name": "setSettingWheelsState",
+   "args": "Z",
+   "ret": "Z"
+  },
+  {
+   "name": "setTimeDifference",
+   "args": "J",
+   "ret": "V"
+  },
+  {
+   "name": "setToken",
+   "args": "Ljava/lang/String;",
+   "ret": "V"
+  },
+  {
+   "name": "setVersionLegality",
+   "args": "I",
+   "ret": "Z"
+  },
+  {
+   "name": "startNotifyRobotState",
+   "args": "II",
+   "ret": "V"
+  },
+  {
+   "name": "startNotifyRobotStateOnlyOnce",
+   "args": "II",
+   "ret": "V"
+  },
+  {
+   "name": "startNotifyRobotStateString",
+   "args": "ILjava/lang/String;",
+   "ret": "V"
+  },
+  {
+   "name": "startNotifyRobotStateStringOnlyOnce",
+   "args": "ILjava/lang/String;",
+   "ret": "V"
+  },
+  {
+   "name": "stopNotifyRobotState",
+   "args": "II",
+   "ret": "V"
+  },
+  {
+   "name": "stopNotifyRobotStateString",
+   "args": "ILjava/lang/String;",
+   "ret": "V"
+  },
+  {
+   "name": "updateListener",
+   "args": "",
+   "ret": "V"
+  }
+ ]
+}

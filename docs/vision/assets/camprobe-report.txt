@@ -1,0 +1,22 @@
+CamProbe  2026-12-02 15:34:20
+Android 4.4.2 / Fabo-E01
+
+getNumberOfCameras() = 1
+camera 0: facing=0 orientation=0  <-- OPEN OK
+camera 1: open failed (RuntimeException: Fail to connect to camera service)
+
+--- supported sizes (camera 0) ---
+preview: 1920x1080 1280x720 640x480 320x240
+picture: 2592x1936 1600x1200 1280x1024
+max picture = 2592x1936
+flash=off focus=auto wb=auto fps-range=5000-60000 
+--- preview fps ---
+640x480  FAILED: java.lang.RuntimeException: setParameters failed
+1280x720  FAILED: java.lang.RuntimeException: setParameters failed
+1920x1080  FAILED: java.lang.RuntimeException: setParameters failed
+320x240  FAILED: java.lang.RuntimeException: setParameters failed
+
+--- still capture at 2592x1936 ---
+JPEG 1797299 bytes (1755 KB) in 919 ms -> /sdcard/camprobe_2592x1936.jpg
+
+DONE. report -> /sdcard/camprobe_report.txt

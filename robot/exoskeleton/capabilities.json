@@ -1,0 +1,285 @@
+{
+ "name": "fabo-e01-exoskeleton",
+ "description": "Fabo E01 外骨骼技能集（輪子/頭/翅膀/燈帶/回充電樁/狀態探測）。透過 App 的 SKILL 廣播通道執行，不依賴廠商雲端。",
+ "transport": {
+  "type": "adb-broadcast",
+  "command_template": "adb -s {serial} shell \"am broadcast -f 0x20 -a com.dsh.ai.SKILL --es json '{json}'\"",
+  "serial": "192.168.22.197:5555",
+  "probe_command_template": "adb -s {serial} shell \"am broadcast -f 0x20 -a com.dsh.ai.PROBE\""
+ },
+ "skills": [
+  {
+   "name": "robot_walk",
+   "description": "讓機器人前進/後退/左轉/右轉一小段，或停止。到時會自動停。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "dir": {
+      "type": "string",
+      "enum": [
+       "forward",
+       "back",
+       "left",
+       "right",
+       "stop"
+      ]
+     },
+     "speed": {
+      "type": "integer",
+      "minimum": 20,
+      "maximum": 200,
+      "default": 60,
+      "description": "輪速檔位"
+     },
+     "ms": {
+      "type": "integer",
+      "minimum": 300,
+      "maximum": 5000,
+      "default": 1000,
+      "description": "持續毫秒，到時自動停"
+     }
+    },
+    "required": [
+     "dir"
+    ]
+   },
+   "template": {
+    "move": {
+     "dir": "${dir}",
+     "speed": "${speed}",
+     "ms": "${ms}"
+    }
+   }
+  },
+  {
+   "name": "robot_head",
+   "description": "轉動頭部：左/右/回正/點頭/搖頭。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "dir": {
+      "type": "string",
+      "enum": [
+       "left",
+       "right",
+       "center",
+       "nod",
+       "shake"
+      ]
+     },
+     "angle": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 240,
+      "description": "0~240，120 是正前方；預設按 dir 決定"
+     },
+     "ms": {
+      "type": "integer",
+      "default": 800
+     }
+    },
+    "required": [
+     "dir"
+    ]
+   },
+   "template": {
+    "act": {
+     "part": "head",
+     "dir": "${dir}",
+     "angle": "${angle}",
+     "ms": "${ms}"
+    }
+   }
+  },
+  {
+   "name": "robot_wing",
+   "description": "動左右翅膀：舉起/放下/揮手打招呼。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "dir": {
+      "type": "string",
+      "enum": [
+       "up",
+       "down",
+       "wave"
+      ]
+     },
+     "ms": {
+      "type": "integer",
+      "default": 1200
+     }
+    },
+    "required": [
+     "dir"
+    ]
+   },
+   "template": {
+    "act": {
+     "part": "wing",
+     "dir": "${dir}",
+     "ms": "${ms}"
+    }
+   }
+  },
+  {
+   "name": "robot_led",
+   "description": "調節燈帶亮度（0 = 關燈）。",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "brightness": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 70
+     }
+    },
+    "required": [
+     "brightness"
+    ]
+   },
+   "template": {
+    "act": {
+     "part": "led",
+     "brightness": "${brightness}"
+    }
+   }
+  },
+  {
+   "name": "robot_dock",
+   "description": "讓機器人自己回充電樁（紅外引導，無需地圖）。通常要 20~40 秒。",
+   "parameters": {
+    "type": "object",
+    "properties": {}
+   },
+   "template": {
+    "move": {
+     "dir": "dock"
+    }
+   }
+  },
+  {
+   "name": "robot_probe",
+   "description": "讀取機器人全部狀態（電量、溫度、濕度、輪速、頭角、翅膀角、充電樁、投影儀等 105 項）。",
+   "parameters": {
+    "type": "object",
+    "properties": {}
+   },
+   "transport": "probe"
+  },
+  {
+   "name": "robot_undock",
+   "description": "让机器人离开充电桩：先停充电解锁，再后退退出桩面（约 5 秒）。",
+   "parameters": {
+    "type": "object",
+    "properties": {}
+   },
+   "template": {
+    "move": {
+     "dir": "undock"
+    }
+   }
+  },
+  {
+   "name": "robot_shutdown",
+   "description": "晚安/关机：先自己回充电桩，充上电后关机（约 40~90 秒）。",
+   "parameters": {
+    "type": "object",
+    "properties": {}
+   },
+   "template": {
+    "act": {
+     "part": "power",
+     "dir": "off"
+    }
+   }
+  }
+ ],
+ "sensors": {
+  "battery": [
+   "getBatteryLevel",
+   "getBatteryState",
+   "getBatteryVoltage",
+   "getElectric"
+  ],
+  "power": [
+   "getMotorPower",
+   "getMainBoardPower",
+   "getPadPower"
+  ],
+  "environment": [
+   "getTemperature",
+   "getHumidity",
+   "getPm2_5",
+   "getPeculiarSmell"
+  ],
+  "wheels": [
+   "getLeftWheelSpeed",
+   "getLeftWheelDirection",
+   "getLeftWheelState",
+   "getLeftWheelSuspendState",
+   "getRightWheelSpeed",
+   "getRightWheelDirection",
+   "getRightWheelState"
+  ],
+  "head": [
+   "getHeadAngle",
+   "getHeadState",
+   "getHeadKeyState",
+   "getHeadMotorElectricity"
+  ],
+  "wings": [
+   "getLeftWingAngle",
+   "getLeftWingState",
+   "getRightWingAngle",
+   "getRightWingState"
+  ],
+  "mask_tray_keys": [
+   "getMaskState",
+   "getTrayState",
+   "getPowerKeyState",
+   "getSosKeyState"
+  ],
+  "charging_pile": [
+   "getChargingPileId",
+   "getChargingPileSN",
+   "getChargingPileVersion",
+   "getChargingPileVoltage",
+   "getChargingPileElectric",
+   "getHasConnectedPile"
+  ],
+  "navigation": [
+   "getNavigationState",
+   "getMapState",
+   "getBuildMapState"
+  ],
+  "projector": [
+   "getProjectorPower",
+   "getProjectorState",
+   "getProjectorTemperatureState",
+   "getProjectorFactoryInfoAndVersion"
+  ],
+  "purifier": [
+   "getPurifierState",
+   "getPurifierFanSpeed",
+   "getPurifierWorkTime"
+  ],
+  "system": [
+   "getArmSN",
+   "getArmVersion",
+   "getUltSN",
+   "getUltVersion",
+   "getRobotVersion",
+   "getRobotName",
+   "getBootUpReason"
+  ]
+ },
+ "pending": {
+  "projector": "ProjectorManager：open/closeProjector、亮度/對比/色溫、梯形校正（SDK 已有）",
+  "purifier": "PurifierManager：open/close/setFanSpeed",
+  "ultrasonic": "UltrasonicTaskManager：避障回調（未接）",
+  "infrared": "InfraredManager：測距陣列參數/回調（未接）",
+  "map": "NavigationManager 建圖（hasMap=false，建圖後可用 goToCharging）"
+ }
+}

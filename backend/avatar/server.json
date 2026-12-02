@@ -1,0 +1,5 @@
+{
+  "port": 8010,
+  "root": "/home/poyen/assets/live2d/packs",
+  "public_base": "http://192.168.22.132:8010"
+}

@@ -1,0 +1,430 @@
+--- adbroot-192.168.22.50/ai/src/com/dsh/ai/RobotMove.java	2026-12-02 11:07:50
++++ /tmp/ai-dockfix/src/com/dsh/ai/RobotMove.java	2026-12-02 12:52:28
+@@ -106,6 +106,11 @@
+             return false;
+         }
+     }
++
++    /** 回充失敗回調：由 App 注入，用來在界面上把「為什麼回不去」說出來。 */
++    public interface DockReporter { void onDockFailed(int code, String text); }
++    private static DockReporter REPORTER = null;
++    public static void setDockReporter(DockReporter r) { REPORTER = r; }
+ 
+     /** 簡單日誌回調（由 App 注入，寫到 ai.log）。 */
+     public interface Logger { void log(String s); }
+@@ -391,35 +396,388 @@
+         }
+     }
+ 
+-    /** 回充電樁 / 離樁（走原廠導航，無地圖用紅外引導）。 */
++    /**
++     * 離樁時「退出樁面」的方向與速度。
++     *
++     * 方向必須是 **257（前進）**：本機是倒退上樁（屁股朝樁、電極在後），所以離開樁 = 往前開。
++     * 歷史坑：1.1 版有 `INVERT_FB`（serialWheel 內把 257↔260 對調），當時寫 `serialWheel(W_FWD)`，
++     * 實際發出去是 260（後退），車子卻是往後「壓」上樁、正好對；1.2-fbfix 刪掉 INVERT_FB 後，
++     * 為了「行為不變」把這裡改成了 `DIR_BACK` —— 等於把 bug 的結果當成規格保留下來。
++     * 2026-12-02 使用者實測：離樁時應該往前，結果往後。現在改回語義上的前進 257。
++     */
++    private static final int UNDOCK_SPEED = 150;
++    private static final int UNDOCK_MS = 2500;
++
++    /** 回充電樁 / 離樁。dock 走原廠導航；undock 是停充電 + 串口直驅退出樁面。 */
+     private boolean execNav(Cmd c) {
+-        boolean ok = false;
++        if ("outpile".equals(c.dir)) return outPile();
++        if ("snoop".equals(c.dir)) { snoop(15); return true; }
++        if ("creep".equals(c.dir)) return creep();
++        if ("pileup".equals(c.dir)) {
++            log0("pileup pre: " + dockTrace());
++            try {
++                navClass.getMethod("connectChargingPile").invoke(nav);
++                log0("pileup: connect_charging_pile 已下發（樁上電，看電極會不會彈出）");
++                return true;
++            } catch (Throwable t) {
++                log0("pileup: 失敗 " + t);
++                return false;
++            }
++        }
+         if ("undock".equals(c.dir)) {
+             // 1) 停充電、斷開樁（解開 MCU 的輪子鎖）
+             try { pileClass.getMethod("stopChargingPile").invoke(pile); log0("undock: stopChargingPile"); }
+             catch (Throwable ignored) { }
+             try { pileClass.getMethod("disconnect").invoke(pile); log0("undock: disconnect"); }
+             catch (Throwable ignored) { }
+-            try { Thread.sleep(1200); } catch (InterruptedException ignored) { }
++            sleep(1200);
+             log0("undock before: " + dockState());
+-            // 2) 倒車退出樁面（樁在車頭方向，離樁＝後退 260；停充電後輪子鎖解除）
+-            serialWheel(DIR_BACK, 150);
+-            try { Thread.sleep(2500); } catch (InterruptedException ignored) { }
++            // 2) 前進退出樁面（倒退上樁 → 離樁＝前進 257；停充電後輪子鎖解除）
++            log0("undock: 前進 dir=" + DIR_FORWARD + " speed=" + UNDOCK_SPEED + " ms=" + UNDOCK_MS);
++            serialWheel(DIR_FORWARD, UNDOCK_SPEED);
++            sleep(UNDOCK_MS);
+             serialWheel(W_STOP, 0);
+-            log0("undock after: " + dockState());
+-            ok = true;
+-        } else {
+-            if (hasMap()) {
+-                try { navClass.getMethod("goToCharging").invoke(nav); ok = true; } catch (Throwable ignored) { }
+-            }
+-            if (!ok) {
+-                try { navClass.getMethod("goToChargingWithoutMap").invoke(nav); ok = true; } catch (Throwable ignored) { }
++            // 3) 還在樁上就再往前一點（最多補一次）
++            if (i("getHasConnectedPile") == 1) {
++                log0("undock: 仍在樁上，再前進 1500ms");
++                serialWheel(DIR_FORWARD, UNDOCK_SPEED);
++                sleep(1500);
++                serialWheel(W_STOP, 0);
+             }
+-            try { navClass.getMethod("connectChargingPile").invoke(nav); } catch (Throwable ignored) { }
++            undockedRecently = true;
++            undockTs = System.currentTimeMillis();
++            log0("undock after: " + dockState() + " (robotLocation 會滯後，先不信它)");
++            return true;
+         }
+-        return ok;
++        dockDepth = 0;
++        return dock();
++    }
++
++    /**
++     * 測試用：直接走原廠 `outChargingPile()`（DIR 248），看導航板會不會自己出樁、
++     * 以及會不會把 `getRobotLocation()` 從 0 更新成 1→2。
++     * 觸發：`am broadcast -a com.dsh.ai.SKILL --es json '{"move":{"dir":"outpile"}}'`
++     */
++    private boolean outPile() {
++        log0("outpile pre: " + dockTrace());
++        Object lis = navListener();
++        Class<?> lisType = lis == null ? null : lis.getClass().getInterfaces()[0];
++        try {
++            if (lis == null) navClass.getMethod("outChargingPile").invoke(nav);
++            else navClass.getMethod("outChargingPile", lisType).invoke(nav, lis);
++            log0("outpile: outChargingPile 已下發（DIR 248）");
++        } catch (Throwable t) {
++            log0("outpile: outChargingPile 失敗 " + t);
++            return false;
++        }
++        outPileWatch(20);
++        return true;
++    }
++
++    /** 出樁看門狗：等 nav 起來、再等它結束，最後印 robotLocation / pile。 */
++    /**
++     * 手動接駁：低速往前蹭一小段（最多 3 s / speed 45），一充上電立刻停。
++     * 用途：導航板回 -15（電極未抬起）時，改用「人對準 + 車自己蹭上去壓住電極」的方式。
++     * 觸發：am broadcast -a com.dsh.ai.SKILL --es json '{"move":{"dir":"creep"}}'
++     */
++    private boolean creep() {
++        log0("creep pre: " + dockTrace());
++        for (int k = 0; k < 10; k++) {
++            serialWheel(DIR_FORWARD, 45);
++            sleep(300);
++            int bs = i("getBatteryState");
++            if (bs == 3) {
++                serialWheel(W_STOP, 0);
++                log0("creep: 已充上電，停（第 " + k + " 段）| " + dockTrace());
++                return true;
++            }
++        }
++        serialWheel(W_STOP, 0);
++        log0("creep end: 3 s 內沒充上電 | " + dockTrace());
++        return false;
++    }
++
++    /** 高頻取樣（150 ms）：任何欄位變化就記一行，用來抓「卡嗒」那一下發生了什麼。 */
++    private void snoop(final int sec) {
++        new Thread(new Runnable() { @Override public void run() {
++            long t0 = System.currentTimeMillis();
++            String last = "";
++            log0("snoop start " + sec + "s");
++            while (System.currentTimeMillis() - t0 < sec * 1000L) {
++                String now = snoopTrace();
++                if (!now.equals(last)) {
++                    last = now;
++                    log0("snoop +" + ((System.currentTimeMillis() - t0)) + "ms " + now);
++                }
++                sleep(150);
++            }
++            log0("snoop end | " + snoopTrace());
++        }}).start();
++    }
++
++    /** snoop 用：把樁側電壓/電流/頻率也一起打出來。 */
++    public String snoopTrace() {
++        if (!isReady()) return "n/a";
++        return "loc=" + i("getRobotLocation") + " pile=" + i("getHasConnectedPile")
++                + " nav=" + i("getNavigationState") + " batt=" + i("getBatteryState")
++                + "/" + i("getBatteryLevel")
++                + " pileV=" + i("getChargingPileVoltage") + " pileE=" + i("getChargingPileElectric")
++                + " pileF=" + i("getChargingPileFrequency")
++                + " L=" + i("getLeftWheelSpeed") + "/" + i("getLeftWheelDirection")
++                + " R=" + i("getRightWheelSpeed") + "/" + i("getRightWheelDirection");
++    }
++
++    private void outPileWatch(final int sec) {
++        new Thread(new Runnable() { @Override public void run() {
++            long t0 = System.currentTimeMillis();
++            int lastNav = -999;
++            boolean sawTask = false;
++            while (System.currentTimeMillis() - t0 < sec * 1000L) {
++                int ns = i("getNavigationState");
++                if (ns != lastNav) {
++                    lastNav = ns;
++                    if (ns != 0) sawTask = true;
++                    log0("outpile watch +" + ((System.currentTimeMillis() - t0) / 1000) + "s nav=" + ns + " | " + dockTrace());
++                }
++                if (sawTask && ns == 0 && System.currentTimeMillis() - t0 > 1500) break;
++                sleep(400);
++            }
++            log0("outpile end: " + (sawTask ? "板子接管過任務" : "板子沒接管（nav 一直 0）") + " | " + dockTrace());
++        }}).start();
++    }
++
++    /**
++     * 回充電樁：照原廠 CoreService.goToChargingWithoutMap / goToChargingForceSecondPart 的順序
++     * （re/out/services/sources/com/efrobot/robot/services/CoreService.java:552-620）。
++     *
++     *   1. 正在充電 → 不處理
++     *   2. 托盤打開 → 拒絕
++     *   3. 沒綁定充電樁 → 拒絕
++     *   4. 已有導航任務 → 先 stop；出樁中(4) → stop 後等 2 s
++     *   5. robotLocation == 0（自認在樁上）→ 只發 connect_charging_pile（樁上電），不導航
++     *   6. 否則 → goToCharging(有圖) / goToChargingWithoutMap(無圖)，並註冊狀態回調
++     *
++     * 舊版少了 1~5，而且在導航之後無條件補一發 connect_charging_pile。
++     * 那條命令的語義是「充電樁上電（手動接駁）」——使用者看到「樁閃一下」就是它，
++     * 而它和回充任務幾乎同時下發，等於剛起任務就把它頂掉。
++     */
++    /**
++     * 失敗碼 -13 = 下位機 navigationState 5（接駁）result 6「距離充電樁太近」，
++     * 實測 2026-12-02 就是「叫他回充他不動、但樁閃一下」的真因：
++     * 機器人離樁太近，接駁沒有起步距離，板子直接判失敗，車輪一步都不會動。
++     * 對策：退後一小段（給接駁留出距離）再下一次回充，只重試一次。
++     */
++    private static final boolean DOCK_RETRY_TOO_CLOSE = true;
++    private static final int RETREAT_SPEED = 150;
++    private static final int RETREAT_MS = 3000;
++
++    private volatile int lastNavFail = 0;
++    private int dockDepth = 0;
++    /**
++     * 我們自己剛離樁的標記。
++     * 串口離樁不經過導航板，`getRobotLocation()` 會停留在 0（= 在樁上）好幾分鐘，
++     * 這時不能用它判斷「是不是已經在樁上」，否則回充會走「只上電不導航」分支。
++     * 我們自己做的事比一個會滯後的旗標可靠，所以離樁後把它當作不可信，直到真的充上電。
++     */
++    private volatile boolean undockedRecently = false;
++    private volatile long undockTs = 0;
++
++    private boolean dock() {
++        lastNavFail = 0;
++        log0("dock pre: " + dockTrace());
++
++        int batt = i("getBatteryState");
++        if (batt == 3) undockedRecently = false;          // 真的充上了，旗標可以重新信
++        if (batt != 0 && batt != -10000 && batt != -999) {
++            log0("dock skip: 正在充電 batt=" + batt);
++            return true;
++        }
++        if (i("getTrayState") == 1) {
++            log0("dock refuse: 托盤打開");
++            return false;
++        }
++        int bind = i("getBindChargingPile");
++        if (bind == 0 || bind == -10000 || bind == -999) {
++            log0("dock refuse: 充電樁未綁定 bindPile=" + bind);
++            return false;
++        }
++        int ns = i("getNavigationState");
++        if (ns == 4) {
++            log0("dock: 正在出樁 nav=4，先 stop 再等 2 s");
++            try { navClass.getMethod("stop").invoke(nav); } catch (Throwable ignored) { }
++            sleep(2000);
++        } else if (ns != 0) {
++            log0("dock: 已有導航任務 nav=" + ns + "，先 stop");
++            try { navClass.getMethod("stop").invoke(nav); } catch (Throwable ignored) { }
++            sleep(1200);
++        }
++
++        int loc = i("getRobotLocation");
++        boolean guard = undockedRecently && (System.currentTimeMillis() - undockTs) < 120000L;
++        if (loc == 0 && guard) {
++            log0("dock: robotLocation=0 但我們剛離樁 → 當作滯後值，忽略（照常導航）");
++            loc = -1;
++        }
++        if (loc == 0) {
++            log0("dock: robotLocation=0（自認在樁上）→ 只上電、不導航（原廠行為）");
++            try {
++                navClass.getMethod("connectChargingPile").invoke(nav);
++                log0("dock: connect_charging_pile 已下發（樁會亮/閃一下）");
++            } catch (Throwable t) {
++                log0("dock: connect_charging_pile 失敗 " + t);
++            }
++            return true;
++        }
++
++        Object lis = navListener();
++        Class<?> lisType = lis == null ? null : lis.getClass().getInterfaces()[0];
++        boolean started = false;
++        if (hasMap()) {
++            try {
++                if (lis == null) navClass.getMethod("goToCharging").invoke(nav);
++                else navClass.getMethod("goToCharging", boolean.class, lisType).invoke(nav, true, lis);
++                log0("dock: goToCharging(hasMap=true) 已下發");
++                started = true;
++            } catch (Throwable t) {
++                log0("dock: goToCharging 失敗 " + t);
++            }
++        }
++        if (!started) {
++            try {
++                if (lis == null) navClass.getMethod("goToChargingWithoutMap").invoke(nav);
++                else navClass.getMethod("goToChargingWithoutMap", lisType).invoke(nav, lis);
++                log0("dock: goToChargingWithoutMap 已下發（hasMap=" + hasMap() + "）");
++                started = true;
++            } catch (Throwable t) {
++                log0("dock: goToChargingWithoutMap 失敗 " + t);
++            }
++        }
++        if (started) dockWatch(30);
++        return started;
+     }
+ 
++    /** 反射造一個 NavigationManager.OnNavigationStateChangeListener，把回調寫進日誌。 */
++    private Object navListener() {
++        try {
++            final Class<?> iface = navClass.getClassLoader()
++                    .loadClass("com.efrobot.library.task.NavigationManager$OnNavigationStateChangeListener");
++            return java.lang.reflect.Proxy.newProxyInstance(iface.getClassLoader(), new Class<?>[] { iface },
++                    new java.lang.reflect.InvocationHandler() {
++                        @Override public Object invoke(Object proxy, java.lang.reflect.Method m, Object[] a) {
++                            String n = m.getName();
++                            if ("onNavigationFail".equals(n)) {
++                                int code = (a != null && a.length > 0 && a[0] instanceof Integer) ? (Integer) a[0] : 0;
++                                lastNavFail = code;
++                                log0("NAV cb FAIL " + code + " (" + navFailText(code) + ") | " + dockTrace());
++                            } else {
++                                log0("NAV cb " + n + " | " + dockTrace());
++                            }
++                            return null;
++                        }
++                    });
++        } catch (Throwable t) {
++            log0("dock: listener 建立失敗 " + t);
++            return null;
++        }
++    }
++
++    /** RobotState.NAVIGATION_FAIL_REASON_* → 中文。 */
++    static String navFailText(int r) {
++        switch (r) {
++            case -1: return "起點不合法";
++            case -2: return "目標點不合法";
++            case -3: return "路徑規劃中";
++            case -4: return "避障中";
++            case -5: return "沒有地圖";
++            case -8: return "距離充電樁太遠";
++            case -9: return "取不到攝像頭數據";
++            case -10: return "內部通信異常";
++            case -11: return "與充電樁通信失敗";
++            case -12: return "與充電樁接駁超時";
++            case -13: return "距離充電樁太近（接駁沒有起步距離）";
++            case -14: return "超聲波定位失敗";
++            case -15: return "電極未升起";
++            case -18: return "過門失敗";
++            case -200: return "無法規劃路徑";
++            case -201: return "取不到充電樁狀態";
++            case -202: return "超聲波未標定";
++            case -203: return "無可行區域";
++            case -204: return "未連接";
++            case -205: return "設置充電樁狀態失敗";
++            case -206: return "離充電樁太近";
++            default: return "未知";
++        }
++    }
++
++    /** 回充看門狗：每 500 ms 讀一次，狀態變化記一行，最後給結論；太近就退一步再試。 */
++    private void dockWatch(final int sec) {
++        new Thread(new Runnable() { @Override public void run() {
++            long t0 = System.currentTimeMillis();
++            int last = -999;
++            String verdict = null;
++            while (System.currentTimeMillis() - t0 < sec * 1000L) {
++                if (lastNavFail != 0) {
++                    verdict = "導航失敗 " + lastNavFail + "（" + navFailText(lastNavFail) + "）";
++                    break;
++                }
++                int ns = i("getNavigationState");
++                int bs = i("getBatteryState");
++                if (ns != last) {
++                    last = ns;
++                    log0("dock watch +" + ((System.currentTimeMillis() - t0) / 1000) + "s nav=" + ns + " | " + dockTrace());
++                }
++                if (bs == 3) { verdict = "已充電，回充成功"; break; }
++                if (ns == 0 && System.currentTimeMillis() - t0 > 3000) {
++                    verdict = "nav 回到 0 且未充電 → 任務被取消/失敗";
++                    break;
++                }
++                sleep(500);
++            }
++            log0("dock end: " + (verdict == null ? ("逾時 " + sec + " s") : verdict) + " | " + dockTrace());
++
++            int fail = lastNavFail;
++            if (fail != 0 && REPORTER != null) {
++                String hint = (fail == -13 || fail == -15) ? "（充电桩已通电，把我推到桩上压住就能充）" : "";
++                try { REPORTER.onDockFailed(fail, navFailText(fail) + hint); } catch (Throwable ignored) { }
++            }
++            if (fail == -13 && DOCK_RETRY_TOO_CLOSE && dockDepth < 2) {
++                dockDepth++;
++                // 這台實測「屁股朝樁」，所以遠離樁 = 往前；第二次再試往後，兩個方向都試過就收工。
++                boolean fwd = (dockDepth == 1);
++                log0("dock: 離樁太近，往" + (fwd ? "前" : "後") + "退 " + RETREAT_MS
++                        + "ms/speed" + RETREAT_SPEED + " 再回一次（第 " + dockDepth + " 次）");
++                serialWheel(fwd ? DIR_FORWARD : DIR_BACK, RETREAT_SPEED);
++                sleep(RETREAT_MS);
++                serialWheel(W_STOP, 0);
++                sleep(1500);
++                log0("dock retry: " + dockTrace());
++                dock();
++            } else if (fail == -13) {
++                log0("dock: 兩個方向退完還是太近 → 已停在樁邊，請把我推到電極上（或往外拉 1 m 再說一次回充）");
++                try { navClass.getMethod("connectChargingPile").invoke(nav); } catch (Throwable ignored) { }
++            } else if (fail != 0) {
++                // 任何其他失敗（-15 電極未升起等）都給樁上電：人把我推上去壓住就能直接充
++                log0("dock: 失敗 " + fail + " → 給樁上電，等人工接駁");
++                try { navClass.getMethod("connectChargingPile").invoke(nav); } catch (Throwable ignored) { }
++            }
++        }}).start();
++    }
++
++    private static void sleep(long ms) {
++        try { Thread.sleep(ms); } catch (InterruptedException ignored) { }
++    }
++
++    /** 回充相關狀態快照，一行看完。 */
++    public String dockTrace() {
++        if (!isReady()) return "n/a";
++        return "loc=" + i("getRobotLocation") + " pile=" + i("getHasConnectedPile")
++                + " nav=" + i("getNavigationState") + " batt=" + i("getBatteryLevel") + "/" + i("getBatteryState")
++                + " mask=" + i("getMaskState") + " tray=" + i("getTrayState")
++                + " bindPile=" + i("getBindChargingPile") + " hasMap=" + z("hasMap")
++                + " L=" + i("getLeftWheelSpeed") + "/" + i("getLeftWheelDirection")
++                + " R=" + i("getRightWheelSpeed") + "/" + i("getRightWheelDirection");
++    }
++
+     /** 離樁後取樣用：樁連接 + 導航狀態 + 輪速。 */
+     public String dockState() {
+         if (!isReady()) return "n/a";
+@@ -583,7 +941,9 @@
+                 c.speed = obj.optInt("speed", 60);
+                 c.ms = obj.optInt("ms", 1000);
+                 if ("shutdown".equals(c.dir) || "poweroff".equals(c.dir)) { c.kind = "power"; c.dir = "off"; }
+-                else if ("dock".equals(c.dir) || "undock".equals(c.dir)) c.kind = "nav";
++                else if ("dock".equals(c.dir) || "undock".equals(c.dir) || "outpile".equals(c.dir)
++                        || "pileup".equals(c.dir) || "snoop".equals(c.dir)
++                        || "creep".equals(c.dir)) c.kind = "nav";
+                 else if (!"forward".equals(c.dir) && !"back".equals(c.dir) && !"left".equals(c.dir)
+                         && !"right".equals(c.dir) && !"stop".equals(c.dir)) {
+                     if (cleaned != null) cleaned.append(reply);

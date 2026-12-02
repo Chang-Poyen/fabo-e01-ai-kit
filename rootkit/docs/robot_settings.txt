@@ -1,0 +1,339 @@
+===== settings secure =====
+===== settings system =====
+===== settings global =====
+===== props =====
+[af.resampler.quality]: [4]
+[dalvik.vm.dexopt-flags]: [m=y]
+[dalvik.vm.heapgrowthlimit]: [256m]
+[dalvik.vm.heapmaxfree]: [8m]
+[dalvik.vm.heapminfree]: [2m]
+[dalvik.vm.heapsize]: [512m]
+[dalvik.vm.heapstartsize]: [8m]
+[dalvik.vm.heaptargetutilization]: [0.75]
+[dalvik.vm.stack-trace-file]: [/data/anr/traces.txt]
+[debug.force_rtl]: [0]
+[debug.hwc.showfps]: [0]
+[dev.bootcomplete]: [1]
+[dhcp.wlan0.dns1]: [222.222.222.222]
+[dhcp.wlan0.dns2]: [223.5.5.5]
+[dhcp.wlan0.dns3]: []
+[dhcp.wlan0.dns4]: []
+[dhcp.wlan0.domain]: []
+[dhcp.wlan0.gateway]: [192.168.22.1]
+[dhcp.wlan0.ipaddress]: [192.168.22.148]
+[dhcp.wlan0.leasetime]: [7200]
+[dhcp.wlan0.mask]: [255.255.255.0]
+[dhcp.wlan0.mtu]: []
+[dhcp.wlan0.pid]: [2777]
+[dhcp.wlan0.reason]: [BOUND]
+[dhcp.wlan0.result]: [ok]
+[dhcp.wlan0.server]: [192.168.22.1]
+[dhcp.wlan0.vendorInfo]: []
+[drm.service.enabled]: [true]
+[gsm.current.phone-type]: [1]
+[gsm.network.type]: [Unknown]
+[gsm.operator.alpha]: []
+[gsm.operator.iso-country]: []
+[gsm.operator.isroaming]: [false]
+[gsm.operator.numeric]: []
+[gsm.sim.state]: [NOT_READY]
+[gsm.version.ril-impl]: [sw-dataonly-ril-0.6]
+[init.svc.adbd]: [running]
+[init.svc.bootanim]: [stopped]
+[init.svc.bootclone]: [stopped]
+[init.svc.copyspeechlib]: [stopped]
+[init.svc.debuggerd]: [running]
+[init.svc.dhcpcd_wlan0]: [running]
+[init.svc.drm]: [running]
+[init.svc.flash_recovery]: [stopped]
+[init.svc.forcatchlog]: [stopped]
+[init.svc.healthd]: [running]
+[init.svc.installd]: [running]
+[init.svc.keystore]: [running]
+[init.svc.logcat_events]: [running]
+[init.svc.logcat_kennel]: [running]
+[init.svc.logcat_main]: [stopped]
+[init.svc.logcat_main_all]: [running]
+[init.svc.lt_video]: [stopped]
+[init.svc.media]: [running]
+[init.svc.netd]: [running]
+[init.svc.p2p_supplicant]: [running]
+[init.svc.precopy]: [stopped]
+[init.svc.preinstall]: [stopped]
+[init.svc.pvrsrvctl]: [stopped]
+[init.svc.ril-daemon]: [running]
+[init.svc.rootserver]: [running]
+[init.svc.sdcard]: [running]
+[init.svc.sensors]: [stopped]
+[init.svc.servicemanager]: [running]
+[init.svc.surfaceflinger]: [running]
+[init.svc.ueventd]: [running]
+[init.svc.vold]: [running]
+[init.svc.zygote]: [running]
+[keyguard.no_require_sim]: [true]
+[net.bt.name]: [Android]
+[net.change]: [net.dns2]
+[net.dns1]: [222.222.222.222]
+[net.dns2]: [223.5.5.5]
+[net.hostname]: [android-430c6a19ace33559]
+[net.qtaguid_enabled]: [1]
+[net.tcp.buffersize.default]: [4096,87380,110208,4096,16384,110208]
+[net.tcp.buffersize.edge]: [4093,26280,35040,4096,16384,35040]
+[net.tcp.buffersize.evdo]: [4094,87380,262144,4096,16384,262144]
+[net.tcp.buffersize.gprs]: [4092,8760,11680,4096,8760,11680]
+[net.tcp.buffersize.hsdpa]: [4094,87380,262144,4096,16384,262144]
+[net.tcp.buffersize.hspa]: [4094,87380,262144,4096,16384,262144]
+[net.tcp.buffersize.hspap]: [4094,87380,1220608,4096,16384,1220608]
+[net.tcp.buffersize.hsupa]: [4094,87380,262144,4096,16384,262144]
+[net.tcp.buffersize.lte]: [524288,1048576,2097152,262144,524288,1048576]
+[net.tcp.buffersize.umts]: [4094,87380,110208,4096,16384,110208]
+[net.tcp.buffersize.wifi]: [524288,1048576,2097152,262144,524288,1048576]
+[persist.forcatchlog.enable]: [1]
+[persist.service.bdroid.bdaddr]: [22:22:00:b8:f7:e7]
+[persist.sf.lcd_density]: [160]
+[persist.sf.showhdmisettings]: [4]
+[persist.sys.country]: [CN]
+[persist.sys.dalvik.vm.lib]: [libdvm.so]
+[persist.sys.evolver.boot]: [1]
+[persist.sys.evolver.debuglog]: [1]
+[persist.sys.evolver.project]: [0]
+[persist.sys.evolver.projecttime]: [-1]
+[persist.sys.force_orientation]: [landscape]
+[persist.sys.hdmimode]: [4]
+[persist.sys.language]: [zh]
+[persist.sys.layer0usefe]: [0]
+[persist.sys.localevar]: []
+[persist.sys.nobootmusic]: [0]
+[persist.sys.profiler_ms]: [0]
+[persist.sys.strictmode.disable]: [1]
+[persist.sys.strictmode.visual]: [0]
+[persist.sys.timezone]: [Asia/Shanghai]
+[persist.sys.update.server]: [http://101.200.147.208:8080/download/ota/updateyx?filename=yx_base/yx_home_400]
+[persist.sys.usb.config]: [mtp,adb]
+[ril.sw.modem.status]: [off]
+[rild.libargs]: [-d/dev/ttyUSB2]
+[rild.libpath]: [libsoftwinner-ril-4.4.so]
+[ro.adb.secure]: [0]
+[ro.allow.mock.location]: [0]
+[ro.baseband]: [unknown]
+[ro.board.platform]: [kylin]
+[ro.boot.serialno]: [38708c0040101e4e286a]
+[ro.boot.signature]: [null]
+[ro.bootloader]: [unknown]
+[ro.bootmode]: [unknown]
+[ro.bt.bdaddr_path]: [/data/misc/bluetooth/bdaddr]
+[ro.build.characteristics]: [tablet]
+[ro.build.date.utc]: [1758446175]
+[ro.build.date]: [Sun Sep 21 17:16:15 CST 2025]
+[ro.build.description]: [fabo-user 4.4.2 KVT49L 20250921-17_16_08 YX v72 release-keys]
+[ro.build.display.id]: [fabo-user 4.4.2 KVT49L 20250921-17_16_08 YX v72 release-keys]
+[ro.build.fingerprint]: [Evolver/fabo/fabo:4.4.2/KVT49L/20250921:user/release-keys]
+[ro.build.host]: [robot-server]
+[ro.build.id]: [KVT49L]
+[ro.build.product]: [fabo]
+[ro.build.tags]: [release-keys]
+[ro.build.type]: [user]
+[ro.build.user]: [evolver]
+[ro.build.version.codename]: [REL]
+[ro.build.version.incremental]: [20250921]
+[ro.build.version.release]: [4.4.2]
+[ro.build.version.sdk]: [19]
+[ro.carrier]: [unknown]
+[ro.com.android.dateformat]: [MM-dd-yyyy]
+[ro.com.google.gmsversion]: [4.4_r3]
+[ro.config.alarm_alert]: [Alarm_Classic.ogg]
+[ro.config.low_ram]: [false]
+[ro.config.max_starting_bg]: [10]
+[ro.config.notification_sound]: [pixiedust.ogg]
+[ro.config.ringtone]: [Ring_Synth_04.ogg]
+[ro.crypto.fuse_sdcard]: [true]
+[ro.crypto.state]: [unencrypted]
+[ro.debuggable]: [0]
+[ro.factorytest]: [0]
+[ro.hardware]: [sun9i]
+[ro.hwui.drop_shadow_cache_size]: [6]
+[ro.hwui.layer_cache_size]: [48]
+[ro.hwui.path_cache_size]: [32]
+[ro.hwui.r_buffer_cache_size]: [8]
+[ro.hwui.shap_cache_size]: [3]
+[ro.hwui.text_large_cache_height]: [1024]
+[ro.hwui.text_large_cache_width]: [2048]
+[ro.hwui.text_small_cache_height]: [1024]
+[ro.hwui.text_small_cache_width]: [1024]
+[ro.hwui.texture_cache_size]: [72]
+[ro.kernel.android.checkjni]: [0]
+[ro.opengles.version]: [196608]
+[ro.product.board]: [exdroid]
+[ro.product.brand]: [Evolver]
+[ro.product.cpu.abi2]: [armeabi]
+[ro.product.cpu.abi]: [armeabi-v7a]
+[ro.product.device]: [fabo]
+[ro.product.display]: [E0110001V07220250921]
+[ro.product.firmware]: [v1.0]
+[ro.product.id]: [0x01]
+[ro.product.locale.language]: [en]
+[ro.product.locale.region]: [US]
+[ro.product.manufacturer]: [Evolver]
+[ro.product.model]: [Fabo-E01]
+[ro.product.name]: [fabo]
+[ro.product.reboot]: [true]
+[ro.product.releasenum]: [v72]
+[ro.property.fontScale]: [1.0]
+[ro.property.tabletUI]: [false]
+[ro.revision]: [0]
+[ro.robot.sn]: [B0579W00009]
+[ro.runtime.firstboot]: [86423012]
+[ro.secure]: [1]
+[ro.serialno]: [38708c0040101e4e286a]
+[ro.setupwizard.mode]: [OPTIONAL]
+[ro.sf.hwrotation]: [0]
+[ro.sw.embeded.telephony]: [false]
+[ro.sys.adaptive_memory]: [0]
+[ro.sys.bootfast]: [true]
+[ro.sys.cputype]: [UltraOcta-A80]
+[ro.sys.runmode]: [0xa7]
+[ro.sys.storage_type]: [emulated]
+[ro.udisk.lable]: [kylin]
+[ro.update.mobile_app]: [0]
+[ro.update.server.debug]: [http://www.otaupgrade.efrobot.com/ota/test_yx/yx_base/yx_business_400]
+[ro.update.server.linux.debug]: [http://www.otaupgrade.efrobot.com/ota/test_yx/linux_debug]
+[ro.update.server.linux.release]: [http://www.otaupgrade.efrobot.com/ota/release_yx/linux_release]
+[ro.update.server.release]: [http://www.otaupgrade.efrobot.com/ota/release_yx/yx_base/yx_business_400]
+[ro.wifi.channels]: []
+[ro.zygote.disable_gl_preload]: [true]
+[service.adb.tcp.port]: [5555]
+[service.bootanim.exit]: [1]
+[sys.boost_up_perf.displays]: [2]
+[sys.boost_up_perf.mode]: [mode_normal 0 1]
+[sys.boot_completed]: [1]
+[sys.sensors]: [1]
+[sys.settings_global_version]: [2]
+[sys.settings_system_version]: [1]
+[sys.start_shutdown]: [0]
+[sys.sysctl.extra_free_kbytes]: [20000]
+[sys.usb.config]: [mtp,adb]
+[sys.usb.state]: [mtp,adb]
+[vold.post_fs_data_done]: [1]
+[wifi.interface]: [wlan0]
+[wifi.supplicant_scan_interval]: [15]
+[wlan.driver.status]: [ok]
+===== cmdline =====
+console=ttyS0,115200 root=/dev/mmcblk0p7 init=/init vmalloc=384M coherent_pool=8M cma_reserve=256M loglevel=3 partitions=bootloader@mmcblk0p2:env@mmcblk0p5:boot@mmcblk0p6:system@mmcblk0p7:misc@mmcblk0p8:recovery@mmcblk0p9:cache@mmcblk0p10:metadata@mmcblk0p11:private@mmcblk0p12:UDISK@mmcblk0p1 boot_type=2 config_size=59192
+===== mount =====
+rootfs / rootfs ro,relatime 0 0
+tmpfs /dev tmpfs rw,seclabel,nosuid,relatime,mode=755 0 0
+devpts /dev/pts devpts rw,seclabel,relatime,mode=600 0 0
+proc /proc proc rw,relatime 0 0
+sysfs /sys sysfs rw,seclabel,relatime 0 0
+selinuxfs /sys/fs/selinux selinuxfs rw,relatime 0 0
+none /acct cgroup rw,relatime,cpuacct 0 0
+none /sys/fs/cgroup tmpfs rw,seclabel,relatime,mode=750,gid=1000 0 0
+tmpfs /mnt/secure tmpfs rw,seclabel,relatime,mode=700 0 0
+tmpfs /mnt/asec tmpfs rw,seclabel,relatime,mode=755,gid=1000 0 0
+tmpfs /mnt/obb tmpfs rw,seclabel,relatime,mode=755,gid=1000 0 0
+none /dev/cpuctl cgroup rw,relatime,cpu 0 0
+debugfs /sys/kernel/debug debugfs rw,relatime 0 0
+/dev/block/by-name/system /system ext4 ro,seclabel,relatime,data=ordered 0 0
+/dev/block/by-name/cache /cache ext4 rw,seclabel,nosuid,nodev,noatime,nomblk_io_submit,data=ordered 0 0
+/dev/block/by-name/UDISK /data ext4 rw,seclabel,nosuid,nodev,noatime,nomblk_io_submit,noauto_da_alloc,data=ordered 0 0
+/dev/fuse /mnt/shell/emulated fuse rw,nosuid,nodev,relatime,user_id=1023,group_id=1023,default_permissions,allow_other 0 0
+===== system/etc (robot/factory/config) =====
+===== system/etc full =====
+3g_dongle.cfg
+NOTICE.html.gz
+apns-conf.xml
+audio_effects.conf
+audio_policy.conf
+bluetooth
+camera.cfg
+cfg-Gallery2.xml
+clatd.conf
+dhcpcd
+event-log-tags
+fallback_fonts.xml
+gps.conf
+hawkview
+hosts
+install-recovery.sh
+media_codecs.xml
+media_profiles.xml
+mkshrc
+permissions
+phone_volume.conf
+powervr.ini
+ppp
+recovery-resource.dat
+security
+system_fonts.xml
+usb_modeswitch.d
+wfd_blacklist.conf
+wifi
+===== data/misc =====
+drwxr-s--- system   shell             2026-01-18 18:06 adb
+drwxrwx--- bluetooth net_bt_stack          1970-01-02 08:00 bluedroid
+drwxrwx--- bluetooth net_bt_stack          2026-01-18 18:06 bluetooth
+drwxrwx--- dhcp     dhcp              1970-01-02 08:00 dhcp
+drwxrwx--x system   system            2026-01-18 18:06 keychain
+drwx------ keystore keystore          2026-01-18 18:06 keystore
+drwx------ media    media             2026-01-18 18:06 media
+drwxrwx--- system   radio             2026-01-18 18:06 radio
+drwxrwx--- system   radio             2026-01-18 18:06 sms
+drwx------ system   system            2026-01-18 18:06 systemkeys
+drwxrwx--- system   vpn               2026-01-18 18:06 vpn
+drwxrwx--- wifi     wifi              1970-01-02 08:05 wifi
+drwxrwxr-x system   system            2026-01-18 18:06 zoneinfo
+===== special dirs =====
+--- /private
+--- /persist
+--- /factory
+--- /productinfo
+--- /mnt/vendor
+--- /system/vendor
+drwxr-xr-x root     shell             1970-01-01 09:01 bin
+drwxr-xr-x root     shell             1970-01-01 09:01 firmware
+drwxr-xr-x root     shell             1970-01-01 09:01 lib
+drwxr-xr-x root     shell             1970-01-01 09:01 modules
+--- /vendor
+lrwxrwxrwx root     root              1970-01-01 09:00 vendor -> /system/vendor
+===== efrobot files on system =====
+/system/app/robot-appstore.apk
+/system/app/robot-bodycheck.apk
+/system/app/robot-bodyshow.apk
+/system/app/robot-core.apk
+/system/app/robot-customization-shop.apk
+/system/app/robot-dance.apk
+/system/app/robot-diy.apk
+/system/app/robot-diyspeech.apk
+/system/app/robot-englishteaching.apk
+/system/app/robot-factorytools.apk
+/system/app/robot-household.apk
+/system/app/robot-launcher.apk
+/system/app/robot-repast.apk
+/system/app/robot-resource.apk
+/system/app/robot-services.apk
+/system/app/robot-settings.apk
+/system/app/robot-setupwizard.apk
+/system/app/robot-sleepstory.apk
+/system/app/robot-speech.apk
+/system/app/robot-test-camcalibration.apk
+/system/app/robot-test-doordetection.apk
+/system/app/robot-test-lower-computer.apk
+/system/app/robot-test-procedure.apk
+/system/app/robot-test-sdk.apk
+/system/app/robot-timing.apk
+/system/app/robot-video.apk
+/system/app/robotDiagnosis.apk
+/system/fonts/Roboto-Bold.ttf
+/system/fonts/Roboto-BoldItalic.ttf
+/system/fonts/Roboto-Italic.ttf
+/system/fonts/Roboto-Light.ttf
+/system/fonts/Roboto-LightItalic.ttf
+/system/fonts/Roboto-Regular.ttf
+/system/fonts/Roboto-Thin.ttf
+/system/fonts/Roboto-ThinItalic.ttf
+/system/fonts/RobotoCondensed-Bold.ttf
+/system/fonts/RobotoCondensed-BoldItalic.ttf
+/system/fonts/RobotoCondensed-Italic.ttf
+/system/fonts/RobotoCondensed-Regular.ttf
+===== packages =====
+===== DONE =====
