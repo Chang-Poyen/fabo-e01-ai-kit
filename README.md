@@ -15,7 +15,7 @@ Bot2/
 ├── backend/         机房侧 4 个服务：agent(8002) / voice(8000) / search(8001) / avatar(8010)
 ├── robot/           本体能力：外骨骼清单、串口帧工具、自然语言导航、相机探针
 ├── rootkit/         提权链（Dirty COW）+ 固件补丁 + DB 修复
-├── docs/            跨领域规划、评估与外部设备文档
+├── docs/            跨领域规划与评估
 └── archive/         固件与派生大文件 —— **git 忽略，只留本地**
 ```
 
@@ -134,7 +134,7 @@ curl -X POST http://127.0.0.1:8002/agent/chat -H 'Content-Type: application/json
 | `firmware-patch/` | `rootkit/firmware-patch/` |
 | `re/REPORT_系統邏輯.md` | `robot/docs/firmware-system-logic.md` |
 | `update.zip` | `archive/firmware/update.zip`（不入库） |
-| `re/` `apkwork/` `mesl_live/` `mesl_tp/` | `archive/reverse/`、`archive/external-mesl/`（不入库） |
+| `re/` | `archive/reverse/`（不入库） |
 
 ---
 

@@ -4,7 +4,7 @@
 只有本文件进仓库。理由：GitHub 单文件硬限 100 MB，`update.zip` 一个就 875 MB，
 而且这些东西全部**可重建或可重新下载**，没必要在 git 历史里躺 2.5 GB。
 
-- 本地体积合计：**2.5 GB**
+- 本地体积合计：**2.2 GB**
 - 重建入口：`rootkit/firmware-patch/build_firmware.sh`（依赖本目录的 `firmware/update.zip`）
 
 ---
@@ -48,13 +48,7 @@
 + 20 个 xml（`ui*.xml` `svc*.xml` `fac.xml` `set.xml` `full*.xml`）。
 纯历史参考，`fac2/3/4.xml` 三份重复已删。
 
-## 5. `external-mesl/` — 另一台设备（326 MB）
-
-跟 Fabo E01 无关，是 **Mesl** 那台机器的透明代理线：`apkwork/`（`Mesl.apk` 73 MB + jadx 产物）、
-`mesl_live/`（线上 config 快照）、`mesl_tp/`（透明代理脚本）。
-分析文档在 `docs/external-mesl/`。
-
-## 6. `docs/` — 官方资料与派生 PDF（9.7 MB）
+## 5. `docs/` — 官方资料与派生 PDF（9.7 MB）
 
 | 文件 | 说明 |
 |---|---|
