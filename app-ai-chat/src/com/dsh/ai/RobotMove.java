@@ -27,9 +27,15 @@ public final class RobotMove {
         public int speed = 60;
         public int ms = 1000;
         public int angle = -1;
+        /** 定距移動：單位 mm，>0 才生效（走 265/266）。 */
+        public int dist = 0;
+        /** 定角轉向：單位度，1~360，>0 才生效（走 263/264）。 */
+        public int turn = -1;
         @Override public String toString() {
             return kind + " " + dir + " speed=" + speed + " ms=" + ms
-                    + (angle >= 0 ? (" angle=" + angle) : "");
+                    + (angle >= 0 ? (" angle=" + angle) : "")
+                    + (dist > 0 ? (" dist=" + dist + "mm") : "")
+                    + (turn > 0 ? (" turn=" + turn + "deg") : "");
         }
     }
 
@@ -92,19 +98,139 @@ public final class RobotMove {
     private static final int DIR_BACK = W_BACK;     // 260 後退
 
     private boolean serialWheel(int dir, int speed) {
+        return serialWheel(dir, speed, true);
+    }
+
+    /**
+     * 下發一幀輪子指令。newTask=false 是「心跳幀」：和協議裡 type:"heart" 一樣，
+     * 只刷新任務、不重新計時（原廠 500 ms 補發一次，見 WheelTask.setIsNewTask）。
+     */
+    private boolean serialWheel(int dir, int speed, boolean newTask) {
         if (!openSerial()) return false;
         try {
             byte[] body = (dir == W_STOP)
                     ? new byte[0]
-                    : new byte[] { (byte) (speed >> 8), (byte) speed, 1 };
+                    : new byte[] { (byte) (speed >> 8), (byte) speed, (byte) (newTask ? 1 : 0) };
             serial.write(frame(T_WHEEL, dir, body, dir == W_STOP ? 4 : 6));
             serial.flush();
-            log0("serial dir=" + dir + " speed=" + speed);
+            if (newTask) log0("serial dir=" + dir + " speed=" + speed);
             return true;
         } catch (Throwable t) {
             serialOk = false;
             return false;
         }
+    }
+
+    /**
+     * 定距移動：265 前進 / 266 後退。
+     * body = speed(2) distance(2) newTask(1) + 3 保留位 → payload 12 bytes。
+     * 單位 mm（下位機側常數 7.03546 count/mm、輪距 447mm）。
+     */
+    private boolean serialWheelDist(boolean front, int mm, int speed) {
+        if (!openSerial()) return false;
+        try {
+            int s = Math.max(0, Math.min(400, speed));
+            int d = Math.max(10, Math.min(60000, mm));
+            serial.write(frame(T_WHEEL, front ? 265 : 266, new byte[] {
+                    (byte) (s >> 8), (byte) s, (byte) (d >> 8), (byte) d, 1, 0, 0, 0 }, 8));
+            serial.flush();
+            log0("serial dist dir=" + (front ? 265 : 266) + " speed=" + s + " dist=" + d + "mm");
+            return true;
+        } catch (Throwable t) { serialOk = false; return false; }
+    }
+
+    /** 定角轉向：263 左轉 / 264 右轉，body = speed(2) angle(2) newTask(1)。單位：度。 */
+    private boolean serialWheelTurn(boolean left, int deg, int speed) {
+        if (!openSerial()) return false;
+        try {
+            int s = Math.max(0, Math.min(400, speed));
+            int a = Math.max(1, Math.min(360, deg));
+            serial.write(frame(T_WHEEL, left ? 263 : 264, new byte[] {
+                    (byte) (s >> 8), (byte) s, (byte) (a >> 8), (byte) a, 1, 0, 0, 0 }, 8));
+            serial.flush();
+            log0("serial turn dir=" + (left ? 263 : 264) + " speed=" + s + " angle=" + a);
+            return true;
+        } catch (Throwable t) { serialOk = false; return false; }
+    }
+
+    /** 定距心跳：同一幀補發、newTask=0；窗口按「speed ≈ mm/s」估 2 倍，到期只停止補發（不剎車）。 */
+    private void startDistHeartbeat(int dir, int speed, int mm) {
+        int s = Math.max(0, Math.min(400, speed));
+        int d = Math.max(10, Math.min(60000, mm));
+        long window = (long) (d * 1000.0 / Math.max(20, s)) * 2 + 2000;
+        startHeartbeat(dir, new byte[] { (byte) (s >> 8), (byte) s, (byte) (d >> 8), (byte) d, 0, 0, 0, 0 },
+                8, window, false);
+    }
+
+    /** 定角心跳：角速度 2v/轮距(447mm)，窗口同样给 2 倍余量。 */
+    private void startTurnHeartbeat(int dir, int speed, int deg) {
+        int s = Math.max(0, Math.min(400, speed));
+        int a = Math.max(1, Math.min(360, deg));
+        double degPerSec = Math.max(8.0, 2.0 * s / 447.0 * 57.29578);
+        long window = (long) (a / degPerSec * 1000) * 2 + 2000;
+        startHeartbeat(dir, new byte[] { (byte) (s >> 8), (byte) s, (byte) (a >> 8), (byte) a, 0, 0, 0, 0 },
+                8, window, false);
+    }
+
+    /** 里程計數（下位機 0x0502 回報；7.03546 count/mm）。SDK 未就緒回 -1。 */
+    public int odom() {
+        return i("getWheelFeedback");   // -999 = SDK 未就绪
+    }
+
+    /* ---------------- 心跳：每 500 ms 補發同一幀 ----------------
+     * 下位機收不到刷新就自己停（實測連續走約 2 秒就停）。原廠做法是每 500 ms 補發同一幀，
+     * 但把 newTask 位改成 0（WheelTask.setIsNewTask(false) / type:"heart"）。定距 265/266
+     * 同樣要補發，否則 1 米的指令只會走 ~0.3 米就停住。
+     */
+    private final android.os.Handler HB = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable hbTask;
+    private int hbDir = -1, hbBodyLen = 6, hbCount = 0;
+    private byte[] hbBody = null;
+    private long hbDeadline;
+    private boolean hbStopOnExpire = true;   // 计时走：到期还发 261；定距：到期只停止补发
+
+    private void startHeartbeat(int dir, int speed, int ms) {
+        startHeartbeat(dir, new byte[] { (byte) (speed >> 8), (byte) speed, 0 }, 6,
+                Math.max(500, ms) + 1500, true);
+    }
+
+    private void startHeartbeat(int dir, byte[] body, int bodyLen, long windowMs, boolean stopOnExpire) {
+        stopHeartbeat();
+        hbDir = dir; hbBody = body; hbBodyLen = bodyLen; hbCount = 0;
+        hbStopOnExpire = stopOnExpire;
+        hbDeadline = android.os.SystemClock.elapsedRealtime() + Math.max(1000, windowMs);
+        hbTask = new Runnable() { public void run() {
+            if (android.os.SystemClock.elapsedRealtime() >= hbDeadline) {
+                hbTask = null;
+                if (hbStopOnExpire) serialWheel(W_STOP, 0);
+                log0("hb 到期 dir=" + hbDir + " beats=" + hbCount + (hbStopOnExpire ? " 已停车" : " 停止补发"));
+                return;
+            }
+            hbCount++;
+            try {
+                byte[] b = new byte[hbBodyLen];
+                System.arraycopy(hbBody, 0, b, 0, Math.min(hbBody.length, hbBodyLen));
+                b[hbBodyLen - 4 > 0 ? hbBodyLen - 4 : 0] = 0;   // newTask = 0
+                serial.write(frame(T_WHEEL, hbDir, b, hbBodyLen));
+                serial.flush();
+            } catch (Throwable t) { serialOk = false; }
+            log0("hb " + hbCount + " dir=" + hbDir);
+            if (hbTask != null) HB.postDelayed(hbTask, 500);
+        }};
+        HB.postDelayed(hbTask, 500);
+    }
+
+    /** 停止心跳（停車、改走定距、切手動時呼叫）。 */
+    public void stopHeartbeat() {
+        if (hbTask != null) { HB.removeCallbacks(hbTask); hbTask = null; }
+    }
+
+    public String odomTrace() {
+        int v = odom();
+        if (v == -999) return "odom=ERR";
+        // 计数是 32 位无符号，跨过 2^31 后读出来是负数，所以只把 -999 当错误
+        long counts = v & 0xFFFFFFFFL;
+        return "odom=" + counts + " (" + String.format(java.util.Locale.US, "%.1f", counts / 7.03546) + "mm)";
     }
 
     /** 簡單日誌回調（由 App 注入，寫到 ai.log）。 */
@@ -360,10 +486,35 @@ public final class RobotMove {
         if ("wing".equals(c.kind)) return execWing(c);
         try {
             if ("stop".equals(c.dir)) {
+                stopHeartbeat();
                 serialWheel(W_STOP, 0);
                 rawWheels(1, 1, 0);
                 wheelClass.getMethod("stop").invoke(wheel);
                 return true;
+            }
+            if (c.dist > 0 || c.turn > 0) stopHeartbeat();   // 免得上一段走路的心跳把距離指令刷掉
+            // 定距 / 定角：下位機自己閉環停車，不需要主執行緒計時 stop
+            if (c.dist > 0 && ("forward".equals(c.dir) || "back".equals(c.dir))) {
+                if (serialWheelDist("forward".equals(c.dir), c.dist, c.speed)) {
+                    startDistHeartbeat("forward".equals(c.dir) ? 265 : 266, c.speed, c.dist);
+                    return true;
+                }
+                try {
+                    wheelClass.getMethod("forward".equals(c.dir) ? "moveToFrontByDistance" : "moveToBackByDistance",
+                            int.class, int.class).invoke(wheel, c.dist, c.speed);
+                    return true;
+                } catch (Throwable t) { return false; }
+            }
+            if (c.turn > 0 && ("left".equals(c.dir) || "right".equals(c.dir))) {
+                if (serialWheelTurn("left".equals(c.dir), c.turn, c.speed)) {
+                    startTurnHeartbeat("left".equals(c.dir) ? 263 : 264, c.speed, c.turn);
+                    return true;
+                }
+                try {
+                    wheelClass.getMethod("left".equals(c.dir) ? "moveToLeftByAngle" : "moveToRightByAngle",
+                            int.class, int.class).invoke(wheel, c.speed, c.turn);
+                    return true;
+                } catch (Throwable t) { return false; }
             }
             int dirCode = "forward".equals(c.dir) ? DIR_FORWARD
                     : "back".equals(c.dir) ? DIR_BACK
@@ -372,6 +523,7 @@ public final class RobotMove {
             if (dirCode < 0) return false;
             // 串口直驅優先（廠商服務未激活時 SDK 不會真的動）
             boolean ok = serialWheel(dirCode, c.speed);
+            if (ok) startHeartbeat(dirCode, c.speed, c.ms);
             if (!ok) {
                 ok = "forward".equals(c.dir) ? rawWheels(2, 2, c.speed)
                         : "back".equals(c.dir) ? rawWheels(0, 0, c.speed)
@@ -498,8 +650,9 @@ public final class RobotMove {
     }
 
     public void stop() {
+        stopHeartbeat();                 // 先掐心跳，否则 261 之后又被心跳拉起来继续走
+        serialWheel(W_STOP, 0);          // 串口直发，不依赖 SDK 就绪
         if (!isReady()) return;
-        serialWheel(W_STOP, 0);
         serialHeadStop();
         serialWingsStop();
         try { wheelClass.getMethod("stop").invoke(wheel); } catch (Throwable ignored) { }
@@ -522,6 +675,66 @@ public final class RobotMove {
     }
 
     /** 模型漏輸出 JSON 時的本地兜底：按用戶原話猜動作。 */
+    /** 单个中文数字（「两」也是 2，不能靠 indexOf，否则整体错位）。 */
+    private static int cnDigit(char ch) {
+        switch (ch) {
+            case '零': return 0;
+            case '一': return 1;
+            case '二': case '两': return 2;
+            case '三': return 3;
+            case '四': return 4;
+            case '五': return 5;
+            case '六': return 6;
+            case '七': return 7;
+            case '八': return 8;
+            case '九': return 9;
+            default: return -1;
+        }
+    }
+
+    /** 中文数字：一 / 两 / 半 / 十五 / 二十 / 一百二十 → 数值。 */
+    private static double cnNum(String t) {
+        if (t == null || t.length() == 0) return -1;
+        try { return Double.parseDouble(t); } catch (Exception ignored) { }
+        if ("半".equals(t)) return 0.5;
+        double section = 0, num = 0;
+        for (int i = 0; i < t.length(); i++) {
+            char ch = t.charAt(i);
+            int d = cnDigit(ch);
+            if (d >= 0) { num = d; continue; }
+            if (ch == '十') { section += (num == 0 ? 1 : num) * 10; num = 0; }
+            else if (ch == '百') { section += (num == 0 ? 1 : num) * 100; num = 0; }
+            else if (ch == '千') { section += (num == 0 ? 1 : num) * 1000; num = 0; }
+            else if (ch == '半') { num += 0.5; }
+            else return -1;
+        }
+        return section + num;
+    }
+
+    private static final java.util.regex.Pattern DIST_P = java.util.regex.Pattern.compile(
+            "([0-9]+(?:\\.[0-9]+)?|[零一二两三四五六七八九十百千半]+)\\s*(米|m|M|厘米|cm|CM|公分)");
+    private static final java.util.regex.Pattern DEG_P = java.util.regex.Pattern.compile(
+            "([0-9]{1,3}|[零一二两三四五六七八九十百]+)\\s*(度|°)");
+
+    /** 从话里抠出距离(mm)，没有就 -1。 */
+    private static int guessMm(String t) {
+        java.util.regex.Matcher m = DIST_P.matcher(t);
+        if (!m.find()) return -1;
+        double v = cnNum(m.group(1));
+        if (v <= 0) return -1;
+        String u = m.group(2);
+        boolean cm = u.startsWith("厘米") || "cm".equalsIgnoreCase(u) || "公分".equals(u);
+        return (int) Math.round(cm ? v * 10 : v * 1000);
+    }
+
+    /** 从话里抠出角度(度)，没有就 -1。 */
+    private static int guessDeg(String t) {
+        java.util.regex.Matcher m = DEG_P.matcher(t);
+        if (!m.find()) return -1;
+        double v = cnNum(m.group(1));
+        return v > 0 ? (int) Math.round(v) : -1;
+    }
+
     public static Cmd guess(String userText) {
         if (userText == null) return null;
         // 繁簡歸一（ASR 常回繁體）
@@ -557,6 +770,30 @@ public final class RobotMove {
             c.kind = "head"; c.dir = t.contains("左") ? "left" : t.contains("右") ? "right" : "center";
             c.ms = 800; return c;
         }
+        // —— 走路兜底（模型没吐 JSON 时才走到这里）——
+        // 注意顺序：先判「后退」，否则「往后退」里的「往前」之类会误判
+        if (t.contains("后退") || t.contains("往后") || t.contains("退后") || t.contains("倒退")) {
+            int mm = guessMm(t);
+            c.kind = "wheel"; c.dir = "back";
+            if (mm > 0) { c.dist = mm; c.ms = 1000; } else { c.ms = 1500; c.speed = 60; }
+            return c;
+        }
+        if (t.contains("前进") || t.contains("往前") || t.contains("向前") || t.contains("往前走")) {
+            int mm = guessMm(t);
+            c.kind = "wheel"; c.dir = "forward";
+            if (mm > 0) { c.dist = mm; c.ms = 1000; } else { c.ms = 1500; c.speed = 60; }
+            return c;
+        }
+        if (t.contains("左转") || t.contains("向左转") || t.contains("往左转")) {
+            int deg = guessDeg(t);
+            c.kind = "wheel"; c.dir = "left"; c.turn = deg > 0 ? deg : 90; c.ms = 1000;
+            return c;
+        }
+        if (t.contains("右转") || t.contains("向右转") || t.contains("往右转")) {
+            int deg = guessDeg(t);
+            c.kind = "wheel"; c.dir = "right"; c.turn = deg > 0 ? deg : 90; c.ms = 1000;
+            return c;
+        }
         return null;
     }
 
@@ -582,6 +819,10 @@ public final class RobotMove {
                 c.dir = obj.optString("dir", "").trim().toLowerCase();
                 c.speed = obj.optInt("speed", 60);
                 c.ms = obj.optInt("ms", 1000);
+                c.dist = Math.max(0, Math.min(10000, obj.optInt("dist", obj.optInt("distance", 0))));
+                c.turn = Math.max(-1, Math.min(360, obj.optInt("turn", obj.optInt("angle", -1))));
+                if (!"forward".equals(c.dir) && !"back".equals(c.dir)) c.dist = 0;   // 定距只對前後有意義
+                if (!"left".equals(c.dir) && !"right".equals(c.dir)) c.turn = -1;    // 定角只對左右有意義
                 if ("shutdown".equals(c.dir) || "poweroff".equals(c.dir)) { c.kind = "power"; c.dir = "off"; }
                 else if ("dock".equals(c.dir) || "undock".equals(c.dir)) c.kind = "nav";
                 else if (!"forward".equals(c.dir) && !"back".equals(c.dir) && !"left".equals(c.dir)
@@ -636,7 +877,9 @@ public final class RobotMove {
             return null;
         }
         c.speed = Math.max(20, Math.min(200, c.speed));
-        c.ms = Math.max(300, Math.min(5000, c.ms));
+        // 轮子允许更长的自动停车窗口：定距走 2~3 米时 5 秒根本不够（1 米 ≈ 5~7 秒）
+        int msMax = "wheel".equals(c.kind) ? 12000 : 5000;
+        c.ms = Math.max(300, Math.min(msMax, c.ms));
         if (c.angle > 240) c.angle = 240;
         if (c.angle < 0) c.angle = -1;
         if (cleaned != null) {

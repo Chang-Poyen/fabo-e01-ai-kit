@@ -1,6 +1,7 @@
 package com.dsh.ai;
 
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -168,13 +169,33 @@ public class MainActivity extends Activity {
     private volatile String wakePhrase = "小胖小胖";
 
     private MediaPlayer player;
+    /** 本进程启动时刻，崩溃自愈时用来防重启风暴。 */
+    private long procStart = 0;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
+        procStart = android.os.SystemClock.elapsedRealtime();
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
             public void uncaughtException(Thread t, Throwable e) {
                 log("CRASH " + t.getName() + ": " + android.util.Log.getStackTraceString(e));
+                // 崩了就自己拉回来：AlarmManager 在进程被杀之后依然有效。
+                // 开机/启动 20 秒内崩不重启，避免无限重启循环。
+                try {
+                    long up = android.os.SystemClock.elapsedRealtime() - procStart;
+                    if (up > 20000) {
+                        Intent i = new Intent(MainActivity.this, MainActivity.class);
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                        PendingIntent pi = PendingIntent.getActivity(MainActivity.this, 7, i,
+                                PendingIntent.FLAG_CANCEL_CURRENT);
+                        android.app.AlarmManager am =
+                                (android.app.AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                        am.set(android.app.AlarmManager.RTC, System.currentTimeMillis() + 2500, pi);
+                        log("CRASH 2.5s 后自动重启界面");
+                    }
+                } catch (Throwable ignored) { }
+                try { Thread.sleep(400); } catch (InterruptedException ignored) { }
+                android.os.Process.killProcess(android.os.Process.myPid());
             }
         });
         loadConfig();
@@ -1477,9 +1498,20 @@ public class MainActivity extends Activity {
         finishSpeaking();
     }
 
+    /** 上一次動作排的「到點自動停」。新動作進來要先撤掉，否則短動作的計時會把長動作掐斷。 */
+    private Runnable pendingStop;
+
+    private void cancelPendingStop() {
+        if (pendingStop != null) {
+            ui.removeCallbacks(pendingStop);
+            pendingStop = null;
+        }
+    }
+
     /** 執行一個動作指令（對話與 SKILL 廣播共用）。 */
     private void executeCmd(final RobotMove.Cmd mv) {
         if (mv == null) return;
+        cancelPendingStop();          // 一句話被模型拆成多個 walk 時，以最後一個為準
         if (!"stop".equals(mv.dir)) {
             String why = robotMove.blockReason();
             if (why.length() > 0) log("MOVE warn: " + why + "（仍下發指令）");
@@ -1513,11 +1545,22 @@ public class MainActivity extends Activity {
                             + " | " + robotMove.wheelState());
                 }}, k * 2000L);
             }
+        } else if (mv.dist > 0 || mv.turn > 0) {
+            // 定距/定角由下位機 MCU 自己閉環停車；這裡只觀測里程，絕不補一刀 stop
+            log("MOVE fixed " + (mv.dist > 0 ? ("dist=" + mv.dist + "mm") : ("turn=" + mv.turn + "deg")));
+            for (int k = 1; k <= 12; k++) {
+                final int step = k;
+                ui.postDelayed(new Runnable() { public void run() {
+                    log("ODOM+" + (step * 250) + "ms " + robotMove.wheelState());
+                }}, k * 250L);
+            }
         } else if (!"stop".equals(mv.dir)) {
-            ui.postDelayed(new Runnable() { public void run() {
+            pendingStop = new Runnable() { public void run() {
                 robotMove.stop();
-                log("MOVE auto-stop; WHEEL after " + robotMove.wheelState());
-            }}, mv.ms);
+                pendingStop = null;
+                log("MOVE auto-stop after " + mv.ms + "ms; WHEEL " + robotMove.wheelState());
+            }};
+            ui.postDelayed(pendingStop, mv.ms);
         }
     }
 
@@ -1796,12 +1839,17 @@ public class MainActivity extends Activity {
                 + "只要用户要求机器人做动作（走/退/转/停、挥手/招手/动手、点头/摇头/转头），"
                 + "你必须在回覆最后另起一行、只输出一个 JSON，否则机器人不会动："
                 + "\n轮子走动：{\"move\":{\"dir\":\"forward|back|left|right|stop\",\"speed\":80,\"ms\":1000}}"
+                + "\n定距前进：{\"move\":{\"dir\":\"forward|back\",\"dist\":1000,\"speed\":150}}（dist 单位毫米，10~3000）"
+                + "\n定角转向：{\"move\":{\"dir\":\"left|right\",\"turn\":90,\"speed\":150}}（turn 单位度，1~360）"
                 + "\n头部转动：{\"act\":{\"part\":\"head\",\"dir\":\"left|right|center|nod|shake\",\"angle\":120,\"ms\":800}}"
                 + "\n翅膀动作：{\"act\":{\"part\":\"wing\",\"dir\":\"up|down|wave\",\"ms\":1200}}"
                 + "\n回充电桩：{\"move\":{\"dir\":\"dock\"}}（用户说「回充电桩/去充电/回桩」时用）"
-                + "\n速度 20~150（默认 60），时长 300~5000ms；头部 angle 0~240（120 是正前方）。"
+                + "\n速度 20~150（默认 60），定时走动 ms 300~12000；头部 angle 0~240（120 是正前方）。"
+                + "有 dist/turn 时下位机自己按毫米/度停车，不用 ms。"
                 + "「挥手/动手/招手/打招呼」用 wing wave；「点头/摇头」用 head nod/shake；"
-                + "左转右转指车体转向。JSON 不计入 40 字，不要只说「我挥了」而不给 JSON；"
+                + "左转右转指车体转向。用户说「走一米/往前半米/后退30厘米」用 dist（1000/500/300）；"
+                + "说「左转90度/转个方向」用 turn；只说「往前走」不带距离才用 ms。"
+                + "JSON 不计入 40 字，不要只说「我挥了」而不给 JSON；"
                 + "用户没提动作才不输出 JSON。";
         if (online) {
             sysText += "\n现在是 " + nowText() + "。下面附有刚刚联网搜索到的资料，"

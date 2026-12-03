@@ -32,6 +32,35 @@ public class AvatarView extends View {
 
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Handler handler = new Handler(Looper.getMainLooper());
+
+    /**
+     * 待回收的位图。以前在解码线程里直接 recycle()，而 onDraw 可能正拿着同一张图在画
+     * → "Canvas: trying to use a recycled bitmap" 崩主线程（2026-12-02 实机日志）。
+     * 现在只把引用挪进这个列表，回收动作丢回主线程空闲时执行，和 onDraw 天然串行。
+     */
+    private final java.util.List<Bitmap> deadBitmaps = new java.util.ArrayList<Bitmap>();
+
+    private final Runnable recycleDead = new Runnable() {
+        public void run() {
+            java.util.List<Bitmap> tmp;
+            synchronized (AvatarView.this) {
+                if (deadBitmaps.isEmpty()) return;
+                tmp = new java.util.ArrayList<Bitmap>(deadBitmaps);
+                deadBitmaps.clear();
+            }
+            for (Bitmap b : tmp) {
+                if (b != null && !b.isRecycled()) {
+                    try { b.recycle(); } catch (Throwable ignored) { }
+                }
+            }
+        }
+    };
+
+    private void recycleLater(Bitmap b) {
+        if (b == null) return;
+        synchronized (this) { deadBitmaps.add(b); }
+        handler.post(recycleDead);
+    }
     private final Random rnd = new Random();
 
     private File dir;
@@ -202,7 +231,7 @@ public class AvatarView extends View {
                 synchronized (AvatarView.this) {
                     Bitmap[] old = patFrames;
                     patFrames = arr;
-                    if (old != null) for (Bitmap b : old) if (b != null) b.recycle();
+                    if (old != null) for (Bitmap b : old) recycleLater(b);
                 }
             }
         }, "avatar-pat").start();
@@ -239,8 +268,8 @@ public class AvatarView extends View {
             open = o;
             closed = c;
             if (!boundsFromPack) computeBounds(o);
-            if (oldOpen != null && oldOpen != open && oldOpen != closed) oldOpen.recycle();
-            if (oldClosed != null && oldClosed != closed && oldClosed != open) oldClosed.recycle();
+            if (oldOpen != null && oldOpen != open && oldOpen != closed) recycleLater(oldOpen);
+            if (oldClosed != null && oldClosed != closed && oldClosed != open) recycleLater(oldClosed);
         }
     }
 
@@ -311,7 +340,7 @@ public class AvatarView extends View {
                 }
             }
         }
-        if (bmp == null) return;
+        if (bmp == null || bmp.isRecycled()) return;
 
         int w = getWidth(), h = getHeight();
         // 按「画面内容」而不是画布取景：画布四周的透明留白不算尺寸
