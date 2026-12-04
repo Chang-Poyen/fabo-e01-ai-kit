@@ -18,6 +18,9 @@ import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaPlayer;
 import android.media.MediaRecorder;
+import android.location.Location;
+import android.location.LocationManager;
+import android.os.BatteryManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -146,12 +149,19 @@ public class MainActivity extends Activity {
     private String searchMode = "auto";
     /** Agent 後端（空 = 本地模式；設定後可一鍵連接） */
     private String agentUrl = "";
+    /** 城市：機器人沒有 GPS 時給天氣/定位兜底（空 = 後端按公網 IP 猜） */
+    private String city = "";
     private volatile boolean agentOn = false;
     /** 後端下發的界面指令（表情/狀態/氣泡/來源） */
     private volatile JSONObject pendingUi = null;
     /** 後端下發的動作（技能走 App 本地執行，不再依賴 adb） */
     private volatile JSONArray pendingActions = null;
     private Button backendBtn;
+
+    /** 動作隊列：一句話拆出來的多條動作按順序執行（走完一段再下一段） */
+    private final java.util.ArrayDeque<RobotMove.Cmd> moveQueue = new java.util.ArrayDeque<RobotMove.Cmd>();
+    private final ExecutorService motionExec = Executors.newSingleThreadExecutor();
+    private volatile boolean motionBusy = false;
 
     /** 下位機動作（SDK 反射，Agent 用） */
     private final RobotMove robotMove = new RobotMove();
@@ -161,7 +171,17 @@ public class MainActivity extends Activity {
     private volatile boolean muted = false;
     private volatile boolean thinking = false;
     /** 头键上升沿：摸到/按下头只触发一次摸头动画 */
-    private boolean lastPat = false;
+    private boolean lastDown = false;
+    private long headDownAt = 0;
+    /** 按住 220ms 确认是「要说话」再开麦，短按仍然只放摸头动画 */
+    private final Runnable headPttStart = new Runnable() {
+        public void run() {
+            if (!lastDown) return;
+            if (pttOn.get()) return;
+            if (thinking) { log("HEAD hold ignored: thinking"); return; }
+            startPtt();
+        }
+    };
 
     /** 語音喚醒（「小胖小胖」） */
     private WakeWord wake;
@@ -260,6 +280,7 @@ public class MainActivity extends Activity {
                 if (i.hasExtra("voice")) e.putString("voice", i.getStringExtra("voice"));
                 if (i.hasExtra("search")) e.putString("search", i.getStringExtra("search"));
                 if (i.hasExtra("web")) e.putString("web", i.getStringExtra("web"));
+                if (i.hasExtra("city")) e.putString("city", i.getStringExtra("city"));
                 if (i.hasExtra("agent")) {
                     String ag = i.getStringExtra("agent");
                     e.putString("agent", ag);
@@ -288,6 +309,23 @@ public class MainActivity extends Activity {
         setStatus("待机");
         initSdk();
         startHeadPoll();
+        // 後端 IP 每天漂：開機先確認舊位址還活著，不行就重新發現；之後每分鐘巡檢一次
+        net.execute(new Runnable() { public void run() {
+            try {
+                boolean had = agentUrl.length() > 0;
+                if (had && pingAgent()) return;
+                String h = discoverHost();
+                if (h == null) return;
+                applyDiscovered("http://" + h + ":8002");
+                if (!had) {
+                    // 全新安裝 / 清過資料：發現到就直接接上，不用再點「後端」
+                    agentOn = true;
+                    getSharedPreferences("cfg", 0).edit().putBoolean("agentOn", true).commit();
+                    ui.post(new Runnable() { public void run() { updateBackendBtn(); } });
+                }
+            } catch (Throwable t) { log("DISCOVER startup fail " + t); }
+        }});
+        startBackendGuard();
 
         BroadcastReceiver wakeRx = new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) {
@@ -330,6 +368,7 @@ public class MainActivity extends Activity {
         searchUrl = sp.getString("search", searchUrl);
         searchMode = sp.getString("web", searchMode);
         agentUrl = sp.getString("agent", agentUrl);
+        city = sp.getString("city", "");
         agentOn = sp.getBoolean("agentOn", false) && agentUrl.length() > 0;
         wakeOn = sp.getBoolean("wakeOn", true);
         String wp = sp.getString("wakeWord", "小胖小胖");
@@ -391,6 +430,12 @@ public class MainActivity extends Activity {
         eWake.setSingleLine(true);
         box.addView(eWake);
 
+        final EditText eCity = new EditText(this);
+        eCity.setHint("所在城市（天气用，如 上海；留空=按公网 IP 猜）");
+        eCity.setText(city);
+        eCity.setSingleLine(true);
+        box.addView(eCity);
+
         final TextView hint = new TextView(this);
         hint.setTextSize(13);
         hint.setText("联网模式在底部「联网」按钮切换：自动 / 开 / 关\n"
@@ -417,6 +462,7 @@ public class MainActivity extends Activity {
                         e.putBoolean("wakeOn", cWake.isChecked());
                         String wp = eWake.getText().toString().trim();
                         e.putString("wakeWord", wp.length() > 0 ? wp : "小胖小胖");
+                        e.putString("city", eCity.getText().toString().trim());
                         e.commit();
                         loadConfig();
                         updateWebBtn();
@@ -851,36 +897,141 @@ public class MainActivity extends Activity {
         }});
     }
 
-    /** UDP 廣播找後端：後端（Mac）會回自己的 IP，這樣 DHCP 換 IP 也不用改配置。 */
-    private String discoverBase() {
+    /* ---------------- 後端位址自動發現 ----------------
+       WSL 的 IP 走 DHCP 每天漂，App 裡寫死一定過幾天就失效。三級探測：
+         1) 上次成功的 host（存 prefs）→ 直接打 /health
+         2) UDP 廣播 XIAOPANG-DISCOVER:8004，後端用「收到包的那張網卡位址」回話
+         3) 兜底：掃自己所在網段的 8002，用 /health 裡的 service 欄位認人
+       找到就把 agent / asr / tts 一起換掉並存檔，全在後台線程跑。 */
+
+    private String discoverHost() {
+        String cached = getSharedPreferences("cfg", 0).getString("host", "");
+        if (cached.length() > 0 && pingHost(cached)) {
+            log("DISCOVER cached " + cached);
+            return cached;
+        }
+        String h = discoverByBroadcast();
+        if (h == null) h = discoverByScan();
+        return h;
+    }
+
+    /** 只認帶 xiaopang-agent 標記的 /health，免得把網段裡別的 8002 當成後端。 */
+    private boolean pingHost(String host) {
+        try {
+            String resp = httpGet("http://" + host + ":8002/health", 2500);
+            return resp != null && resp.contains("xiaopang-agent");
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private String discoverByBroadcast() {
         DatagramSocket s = null;
         try {
             s = new DatagramSocket();
             s.setBroadcast(true);
-            s.setSoTimeout(2000);
+            s.setSoTimeout(400);
             byte[] msg = "XIAOPANG-DISCOVER".getBytes("UTF-8");
-            InetAddress bc = InetAddress.getByName("255.255.255.255");
-            for (int i = 0; i < 3; i++) {
-                s.send(new DatagramPacket(msg, msg.length, bc, 8004));
-                try {
-                    byte[] buf = new byte[256];
-                    DatagramPacket p = new DatagramPacket(buf, buf.length);
-                    s.receive(p);
-                    String resp = new String(p.getData(), 0, p.getLength(), "UTF-8");
-                    JSONObject o = new JSONObject(resp);
-                    String base = "http://" + o.getString("ip") + ":" + o.optInt("port", 8002);
-                    log("DISCOVER base " + base);
-                    return base;
-                } catch (java.net.SocketTimeoutException te) {
-                    // 再試
+            List<InetAddress> targets = new ArrayList<InetAddress>();
+            targets.add(InetAddress.getByName("255.255.255.255"));
+            try {
+                for (java.net.NetworkInterface ni : java.util.Collections.list(
+                        java.net.NetworkInterface.getNetworkInterfaces())) {
+                    if (!ni.isUp() || ni.isLoopback()) continue;
+                    for (java.net.InterfaceAddress ia : ni.getInterfaceAddresses()) {
+                        if (!(ia.getAddress() instanceof java.net.Inet4Address)) continue;
+                        InetAddress bc = ia.getBroadcast();
+                        if (bc != null) targets.add(bc);
+                    }
+                }
+            } catch (Throwable ignore) { }
+            for (int round = 0; round < 4; round++) {
+                for (InetAddress t : targets) {
+                    try { s.send(new DatagramPacket(msg, msg.length, t, 8004)); } catch (Throwable ignore) { }
+                }
+                long until = System.currentTimeMillis() + 400;
+                while (System.currentTimeMillis() < until) {
+                    try {
+                        byte[] buf = new byte[512];
+                        DatagramPacket p = new DatagramPacket(buf, buf.length);
+                        s.receive(p);
+                        String resp = new String(p.getData(), 0, p.getLength(), "UTF-8");
+                        JSONObject o = new JSONObject(resp);
+                        String ip = o.optString("ip", p.getAddress().getHostAddress());
+                        log("DISCOVER udp " + resp);
+                        if (ip.length() > 0 && pingHost(ip)) return ip;
+                    } catch (java.net.SocketTimeoutException te) {
+                        break;
+                    }
                 }
             }
         } catch (Throwable t) {
-            log("DISCOVER fail " + t);
+            log("DISCOVER bcast fail " + t);
         } finally {
             if (s != null) s.close();
         }
         return null;
+    }
+
+    private static String ipOf(int v) {
+        return ((v >>> 24) & 0xff) + "." + ((v >>> 16) & 0xff) + "." + ((v >>> 8) & 0xff) + "." + (v & 0xff);
+    }
+
+    private static int intOf(byte[] a) {
+        return ((a[0] & 0xff) << 24) | ((a[1] & 0xff) << 16) | ((a[2] & 0xff) << 8) | (a[3] & 0xff);
+    }
+
+    /** 本機所在網段的主機位址（/22 以內的網段才掃，避免掃爆）。 */
+    private List<String> subnetHosts() {
+        List<String> out = new ArrayList<String>();
+        try {
+            for (java.net.NetworkInterface ni : java.util.Collections.list(
+                    java.net.NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (java.net.InterfaceAddress ia : ni.getInterfaceAddresses()) {
+                    if (!(ia.getAddress() instanceof java.net.Inet4Address)) continue;
+                    int prefix = ia.getNetworkPrefixLength();
+                    if (prefix < 22) continue;
+                    int ip = intOf(ia.getAddress().getAddress());
+                    int mask = prefix == 0 ? 0 : (0xffffffff << (32 - prefix));
+                    int net = ip & mask;
+                    int bc = ip | ~mask;
+                    for (int x = net + 1; x < bc && out.size() < 1024; x++) out.add(ipOf(x));
+                }
+            }
+        } catch (Throwable ignore) { }
+        return out;
+    }
+
+    private String discoverByScan() {
+        List<String> hosts = subnetHosts();
+        if (hosts.isEmpty()) return null;
+        log("DISCOVER scan " + hosts.size() + " hosts");
+        ExecutorService pool = Executors.newFixedThreadPool(64);
+        final java.util.concurrent.atomic.AtomicReference<String> found =
+                new java.util.concurrent.atomic.AtomicReference<String>();
+        for (final String ip : hosts) {
+            pool.execute(new Runnable() { public void run() {
+                if (found.get() != null) return;
+                try {
+                    java.net.Socket sk = new java.net.Socket();
+                    sk.connect(new java.net.InetSocketAddress(ip, 8002), 350);
+                    sk.close();
+                    if (pingHost(ip)) {
+                        found.compareAndSet(null, ip);
+                        log("DISCOVER scan hit " + ip);
+                    }
+                } catch (Throwable ignore) { }
+            }});
+        }
+        pool.shutdown();
+        try { pool.awaitTermination(20, java.util.concurrent.TimeUnit.SECONDS); } catch (Throwable ignore) { }
+        return found.get();
+    }
+
+    private String discoverBase() {
+        String host = discoverHost();
+        return host == null ? null : "http://" + host + ":8002";
     }
 
     private String hostOf(String url) {
@@ -896,24 +1047,71 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** 用發現到的後端位址更新 agent/search/asr/tts 並存檔（IP 變了全自動跟上）。 */
+    private boolean portOpen(String host, int port) {
+        try {
+            java.net.Socket sk = new java.net.Socket();
+            sk.connect(new java.net.InetSocketAddress(host, port), 800);
+            sk.close();
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 用發現到的後端位址更新 agent/asr/tts 並存檔（IP 變了全自動跟上）。 */
     private void applyDiscovered(String base) {
         try {
             String host = hostOf(base);
             if (host.length() == 0) return;
             agentUrl = "http://" + host + ":8002/agent/chat";
-            searchUrl = "http://" + host + ":8001/v1/search";
             asrUrl = "http://" + host + ":8000/v1/audio/transcriptions";
             ttsUrl = "http://" + host + ":8000/v1/audio/speech";
             getSharedPreferences("cfg", 0).edit()
+                    .putString("host", host)
                     .putString("agent", agentUrl)
-                    .putString("search", searchUrl)
                     .putString("asr", asrUrl)
                     .putString("tts", ttsUrl).commit();
+            // 8001 在 WSL 上只綁 127.0.0.1（搜索由 agent 端做），連得上才改
+            if (portOpen(host, 8001)) {
+                searchUrl = "http://" + host + ":8001/v1/search";
+                getSharedPreferences("cfg", 0).edit().putString("search", searchUrl).commit();
+            }
             log("DISCOVER applied host=" + host + " agent=" + agentUrl);
         } catch (Throwable t) {
             log("DISCOVER apply fail " + t);
         }
+    }
+
+    private volatile boolean guardRunning = true;
+    private Thread guardThread;
+
+    /** 後台巡檢：後端 IP 漂了之後 1~2 分鐘內自己切過去，不用重啟 App。 */
+    private void startBackendGuard() {
+        if (guardThread != null) return;
+        guardThread = new Thread(new Runnable() { public void run() {
+            int bad = 0;
+            while (guardRunning) {
+                try { Thread.sleep(60000); } catch (InterruptedException e) { return; }
+                try {
+                    if (!agentOn || agentUrl.length() == 0) { bad = 0; continue; }
+                    if (pingAgent()) { bad = 0; continue; }
+                    bad++;
+                    log("GUARD agent unreachable " + bad);
+                    if (bad >= 2) {
+                        bad = 0;
+                        String h = discoverHost();
+                        if (h != null) {
+                            applyDiscovered("http://" + h + ":8002");
+                            log("GUARD switched to " + h + " ok=" + pingAgent());
+                        } else {
+                            log("GUARD discover failed");
+                        }
+                    }
+                } catch (Throwable t) { log("GUARD err " + t); }
+            }
+        }});
+        guardThread.setDaemon(true);
+        guardThread.start();
     }
 
     private String agentBase() {
@@ -971,10 +1169,104 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** 上報給後端的本機狀態：時間 / 電量 / 位置 / 城市。
+     *  agent 的 get_time / get_battery / get_location / get_weather 都讀這一份。 */
+    private JSONObject deviceJson() {
+        JSONObject d = new JSONObject();
+        try {
+            d.put("time", new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss",
+                    java.util.Locale.US).format(new java.util.Date()));
+            d.put("tz", java.util.TimeZone.getDefault().getID());
+            d.put("epoch", System.currentTimeMillis() / 1000);
+            d.put("uptime_s", android.os.SystemClock.elapsedRealtime() / 1000);
+        } catch (Throwable t) { }
+        // 電量：以**下位機 MCU** 為準。Android 那個 /sys/class/power_supply/battery 是空殼
+        // （present=0、voltage_now=0、capacity 恆為 100），拿它上報必然永遠「滿電」。
+        try {
+            int lvl = robotMove.batteryLevel();
+            int mv = robotMove.batteryVoltage();
+            int st = robotMove.batteryState();
+            if (lvl >= 0) { d.put("battery", lvl); d.put("battery_src", "mcu"); }
+            if (mv > 0) d.put("battery_mv", mv);
+            if (st >= 0) { d.put("battery_state", st); d.put("charging", st != 0); }
+            int er = robotMove.electricRaw();
+            if (er > 0) d.put("battery_raw", er);
+        } catch (Throwable t) { log("DEVICE mcu fail " + t); }
+        // SDK 沒就緒才退回 Android 的 sticky intent / sysfs（僅作兜底）
+        try {
+            if (d.opt("battery") == null) {
+                Intent bi = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                if (bi != null) {
+                    int level = bi.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                    int scale = bi.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                    if (level >= 0 && scale > 0) {
+                        d.put("battery", level * 100 / scale);
+                        d.put("battery_src", "android");
+                    }
+                }
+            }
+        } catch (Throwable t) { }
+        try {
+            if (d.opt("battery") == null) {
+                String cap = catFile("/sys/class/power_supply/battery/capacity");
+                if (cap.length() > 0) {
+                    d.put("battery", Integer.parseInt(cap.trim()));
+                    d.put("battery_src", "sysfs-stub");
+                }
+            }
+            String tp = catFile("/sys/class/power_supply/battery/temp");
+            if (tp.length() > 0) d.put("battery_temp", Math.round(Integer.parseInt(tp.trim()) / 10.0));
+        } catch (Throwable t) { log("DEVICE sysfs fail " + t); }
+        try {
+            Location loc = lastKnownLocation();
+            if (loc != null) {
+                d.put("lat", loc.getLatitude());
+                d.put("lon", loc.getLongitude());
+                d.put("acc", Math.round(loc.getAccuracy()));
+                d.put("loc_src", loc.getProvider());
+            }
+        } catch (Throwable t) { }
+        try { if (city != null && city.length() > 0) d.put("city", city); } catch (Throwable t) { }
+        return d;
+    }
+
+    /** 取所有已啟用 provider 裡最近的一次定位（這台沒 GPS，通常是 null）。 */
+    private Location lastKnownLocation() {
+        try {
+            LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+            if (lm == null) return null;
+            Location best = null;
+            for (String p : lm.getProviders(true)) {
+                Location l = null;
+                try { l = lm.getLastKnownLocation(p); } catch (Throwable ignore) { }
+                if (l == null) continue;
+                if (best == null || l.getTime() > best.getTime()) best = l;
+            }
+            return best;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** 讀 /sys 裡的一行（電量、狀態、溫度），讀不到返回空串。 */
+    private static String catFile(String path) {
+        java.io.BufferedReader r = null;
+        try {
+            r = new java.io.BufferedReader(new java.io.FileReader(path));
+            String line = r.readLine();
+            return line == null ? "" : line.trim();
+        } catch (Throwable t) {
+            return "";
+        } finally {
+            try { if (r != null) r.close(); } catch (Throwable ignore) { }
+        }
+    }
+
     private String agentChatOnce(String text) throws Exception {
         JSONObject body = new JSONObject();
         body.put("session", "robot1");
         body.put("text", text);
+        try { body.put("device", deviceJson()); } catch (Throwable t) { log("DEVICE json fail " + t); }
         String resp = httpPost(agentUrl, body.toString(), 45000);
         JSONObject o = new JSONObject(resp);
         pendingActions = o.optJSONArray("actions");
@@ -1280,19 +1572,21 @@ public class MainActivity extends Activity {
                         final int k = (Integer) rmClass.getMethod("getHeadKeyState").invoke(mgr);
                         if (k != lastHead) { log("HEAD " + lastHead + " -> " + k); lastHead = k; }
                         // RobotState.HEADKEY_STATE_UP=0 / AWAKEN=1 / STOP=2（-10000=无效）
-                        // 1 = 摸头：只放摸头动画，**不开麦**
-                        // 2 = 开麦：按住录、松开停（不放摸头动画）
-                        final boolean pat = (k == 1);
-                        if (pat && !lastPat) {
-                            final int st = k;
-                            ui.post(new Runnable() { public void run() { onHeadPat(st); } });
+                        // 实机上同一个「按头」有时报 1（摸头）有时报 2，单纯按 2 判开麦会漏。
+                        // 现在：**按住 ≥220ms 一律开麦**（不管报的是 1 还是 2），短按才放摸头动画。
+                        final boolean down = (k == 1 || k == 2);
+                        if (down && !lastDown) {
+                            headDownAt = System.currentTimeMillis();
+                            ui.postDelayed(headPttStart, 220);
                         }
-                        lastPat = pat;
-
-                        final boolean pressed = (k == 2);
-                        if (pressed && !pttOn.get() && !thinking)
-                            ui.post(new Runnable() { public void run() { startPtt(); } });
-                        if (!pressed && pttOn.get()) stopPtt();
+                        if (!down && lastDown) {
+                            ui.removeCallbacks(headPttStart);
+                            long held = System.currentTimeMillis() - headDownAt;
+                            if (pttOn.get()) stopPtt();
+                            else if (held < 220) ui.post(new Runnable() { public void run() { onHeadPat(1); } });
+                            log("HEAD up held=" + held + "ms ptt=" + pttOn.get());
+                        }
+                        lastDown = down;
                     }
                 } catch (Throwable t) { }
                 try { Thread.sleep(60); } catch (InterruptedException e) { return; }
@@ -1532,6 +1826,10 @@ public class MainActivity extends Activity {
         }}, 450);
         if ("nav".equals(mv.kind)) {
             log("NAV started (" + robotMove.navState() + ")，不做自動停");
+            // 回充时自己说一句（原厂 speech 删掉后没人说了）
+            try {
+                if ("dock".equals(mv.dir)) KioskService.say(this, "我回充电桩啦～");
+            } catch (Throwable ignored) { }
                 for (int k = 1; k <= 10; k++) {
                     final int step = k;
                     ui.postDelayed(new Runnable() { public void run() {
@@ -1567,11 +1865,14 @@ public class MainActivity extends Activity {
     private String lastSkillJson = "";
     private long lastSkillTs = 0;
 
-    /** 執行後端下發的動作（技能由 App 本地落地，不再需要 adb 橋）。 */
+    /** 執行後端下發的動作（技能由 App 本地落地，不再需要 adb 橋）。
+     *  「直行 1 米然後左轉 90 度」這種會被模型拆成多條動作 —— 全部排進隊列按順序跑，
+     *  每條等它真的停下再發下一條（以前是連發，後一條直接把前一條打斷）。 */
     private void runAgentActions() {
         JSONArray acts = pendingActions;
         pendingActions = null;
         if (acts == null) return;
+        List<RobotMove.Cmd> cmds = new ArrayList<RobotMove.Cmd>();
         for (int i = 0; i < acts.length(); i++) {
             JSONObject a = acts.optJSONObject(i);
             if (a == null) continue;
@@ -1579,9 +1880,64 @@ public class MainActivity extends Activity {
             if (js == null) continue;
             RobotMove.Cmd c = RobotMove.parse(js.toString(), new StringBuilder());
             if (c == null) { log("AGENT action parse fail " + js); continue; }
-            log("AGENT exec " + c);
-            executeCmd(c);
+            cmds.add(c);
         }
+        if (cmds.isEmpty()) return;
+        synchronized (moveQueue) { moveQueue.clear(); }      // 新指令覆蓋還沒跑的舊隊列
+        for (RobotMove.Cmd c : cmds) {
+            if ("nav".equals(c.kind) || "power".equals(c.kind) || "stop".equals(c.dir)) {
+                log("AGENT exec (immediate) " + c);
+                executeCmd(c);
+            } else {
+                synchronized (moveQueue) { moveQueue.add(c); }
+            }
+        }
+        drainMoveQueue();
+    }
+
+    private void drainMoveQueue() {
+        if (motionBusy) return;
+        motionBusy = true;
+        motionExec.execute(new Runnable() { public void run() {
+            try {
+                while (true) {
+                    RobotMove.Cmd c;
+                    synchronized (moveQueue) { c = moveQueue.poll(); }
+                    if (c == null) break;
+                    log("SEQ exec " + c);
+                    executeCmd(c);
+                    waitMotionDone(c);
+                }
+                log("SEQ done");
+            } catch (Throwable t) { log("SEQ err " + t); }
+            finally { motionBusy = false; }
+        }});
+    }
+
+    /** 等這一段動作真的走完再發下一段。定距/定角是 MCU 自己閉環停車，這裡只觀測輪速。 */
+    private void waitMotionDone(RobotMove.Cmd c) {
+        if (!"wheel".equals(c.kind)) {
+            try { Thread.sleep(Math.min(Math.max(c.ms, 200), 1500)); } catch (InterruptedException e) { }
+            return;
+        }
+        long t0 = System.currentTimeMillis();
+        long cap = Math.max(c.ms, 600) + 4000L;
+        boolean started = false;
+        int still = 0;
+        try { Thread.sleep(200); } catch (InterruptedException e) { return; }
+        while (true) {
+            long el = System.currentTimeMillis() - t0;
+            if (el > cap) { log("SEQ timeout " + el + "ms"); break; }
+            int l = robotMove.wheelSpeed(true);
+            int r = robotMove.wheelSpeed(false);
+            if (l < 0 || r < 0) break;                    // 讀不到輪速 → 直接靠時間兜底
+            l = Math.abs(l); r = Math.abs(r);
+            if (l > 0 || r > 0) { started = true; still = 0; }
+            else if (started) { still++; if (still >= 2) break; }   // 連續兩次為 0 = 停穩了
+            else if (el > 2500) break;                    // 壓根沒動（面罩開著/被擋）→ 不乾等
+            try { Thread.sleep(150); } catch (InterruptedException e) { return; }
+        }
+        log("SEQ motion done in " + (System.currentTimeMillis() - t0) + "ms");
     }
 
     /** 晚安流程：先回樁，偵測到充電後關機。 */
@@ -1987,6 +2343,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         visible = false;
+        guardRunning = false;
         stopHeadPoll();
         if (wake != null) { wake.stop(); wake = null; }
         if (player != null) { try { player.release(); } catch (Throwable t) { } }

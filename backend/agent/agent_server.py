@@ -4,8 +4,9 @@
 跑在 5050 那台 WSL（CIALLO0721），給機器人 App 當「大腦」：
     機器人 App ──POST /agent/chat──▶ 本服務 ──工具循環──▶ DeepSeek
                                      │
-                                     ├─ Mac :8003  skill bridge ──adb──▶ 機器人動作
-                                     └─ Mac :8001  web search
+                                     ├─ 動作：跟回覆一起回給 App，由 App 本地執行（串口/SKILL）
+                                     ├─ 聯網：本機 :8001 search
+                                     └─ 發現：UDP 8004 應答，App 自己找上門
 
 啟動：
     python3 agent_server.py                 # 0.0.0.0:8002
@@ -20,13 +21,17 @@
 import json
 import os
 import re
+import socket
 import sqlite3
 import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import weather
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(HERE, "agent.db")
@@ -35,12 +40,14 @@ CFG = json.load(open(os.path.join(HERE, "config.json"), encoding="utf-8"))
 PORT = int(os.environ.get("PORT", CFG.get("port", 8002)))
 DEEPSEEK_URL = CFG.get("deepseek_url", "https://api.deepseek.com/chat/completions")
 API_KEY = os.environ.get("DEEPSEEK_API_KEY") or CFG.get("deepseek_key", "")
-SKILL_URL = CFG.get("skill_bridge", "http://192.168.22.88:8003/skill")
-PROBE_URL = CFG.get("probe_bridge", "http://192.168.22.88:8003/probe")
-SEARCH_URL = CFG.get("search_url", "http://192.168.22.88:8001/v1/search")
+SEARCH_URL = CFG.get("search_url", "http://127.0.0.1:8001/v1/search")
 # 云端形象包（avatar/asset_server.py 在本机 :8010）：这里只读它的清单
 AVATAR_INDEX = CFG.get("avatar_index", "http://127.0.0.1:8010/avatars/index.json")
 MODEL = CFG.get("model", "deepseek-chat")
+# 天氣數據源：配了和風天氣 key 就走和風，否則 Open-Meteo（免 key）
+WEATHER_KEY = CFG.get("weather_key", "")
+# 內網自動發現：機器人廣播 XIAOPANG-DISCOVER 到 UDP 8004，這裡回報自己「現在」的 IP
+DISCOVER_PORT = int(os.environ.get("DISCOVER_PORT", CFG.get("discover_port", 8004)))
 
 # ---------------------------------------------------------------- 走路：距离/角度 → 指令
 # 实机标定：docs/robot-app-dock-logic.md:245 记录「3 s @ speed 150 走了 40~60 cm」
@@ -123,15 +130,6 @@ def http_json(url, payload=None, timeout=25):
         return json.loads(r.read().decode("utf-8"))
 
 
-def call_skill(payload):
-    """把動作 JSON 交給 Mac 的 skill bridge → adb → 機器人。"""
-    try:
-        r = http_json(SKILL_URL, payload, timeout=10)
-        return r.get("ok", False), r.get("log", "")
-    except Exception as e:
-        return False, f"bridge error: {e}"
-
-
 def mm_per_s(speed):
     return max(1.0, speed * MM_S_PER_SPEED)
 
@@ -211,13 +209,6 @@ def tool_robot_dock(a, s):
     log_event(s, "dock", js, "queued")
     return {"ok": True, "json": js}
 
-def tool_robot_probe(a, s):
-    try:
-        r = http_json(PROBE_URL, {}, timeout=30)
-        return {"ok": r.get("ok", False), "state": r.get("state", "")[:4000]}
-    except Exception as e:
-        return {"ok": False, "error": str(e)}
-
 
 def tool_web_search(a, s):
     q = a.get("query", "")
@@ -229,6 +220,110 @@ def tool_web_search(a, s):
         return {"ok": bool(items), "results": items}
     except Exception as e:
         return {"ok": False, "error": str(e)}
+
+
+# ---------------------------------------------------------------- 本機狀態 / 天氣
+# App 每次 POST /agent/chat 都帶一份 device{time,epoch,tz,battery,charging,lat,lon,city}，
+# 這裡存最近一份，get_time / get_battery / get_location / get_weather 都讀它。
+DEVICE = {}
+WEEK = "一二三四五六日"
+
+
+def device_of(s):
+    return DEVICE.get(s) or {}
+
+
+def tool_get_time(a, s):
+    d = device_of(s)
+    now = time.time()
+    lt = time.localtime(now)
+    srv = time.strftime("%Y-%m-%d %H:%M:%S", lt)
+    srv_week = "周" + WEEK[(lt.tm_wday) % 7]
+    dev = str(d.get("time") or "")
+    epoch = d.get("epoch")
+    skew = None
+    try:
+        if epoch:
+            skew = int(now - float(epoch))
+    except Exception:
+        skew = None
+    # 機器人系統時鐘經常沒對時（開機是 1970），差一天以上就不採信
+    if dev and (skew is None or abs(skew) < 86400):
+        week = ""
+        try:
+            week = "周" + WEEK[(time.localtime(float(epoch)).tm_wday) % 7]
+        except Exception:
+            pass
+        return {"ok": True, "time": dev, "weekday": week, "tz": d.get("tz", ""), "source": "device"}
+    out = {"ok": True, "time": srv, "weekday": srv_week,
+           "tz": time.strftime("%Z"), "source": "server"}
+    if dev:
+        out["device_time"] = dev
+        out["note"] = "机器人系统时钟没对时，这里用后端时间"
+    return out
+
+
+BATTERY_STATE_TXT = {0: "未充电", 1: "线充", 2: "涓流充电", 3: "正常充电", 4: "浮充", 5: "充满"}
+
+
+def tool_get_battery(a, s):
+    d = device_of(s)
+    if d.get("battery") is None:
+        return {"ok": False, "error": "机器人还没有上报电量（App 未连接或没带 device 字段）"}
+    lvl = d.get("battery")
+    st = d.get("battery_state")
+    mv = d.get("battery_mv")
+    out = {
+        "ok": True, "level": lvl,
+        "charging": bool(d.get("charging")),
+        "state": BATTERY_STATE_TXT.get(st, st) if st is not None else "",
+        "voltage_v": round(mv / 1000.0, 2) if mv else None,
+        "source": d.get("battery_src") or "unknown",
+        "temp_c": d.get("battery_temp"),
+    }
+    # 可信度：MCU 報 100% 但還在充（state 1/2/3）→ 那是「頂格夾住」，不是真充滿
+    try:
+        src = out.get("source")
+        out["confidence"] = ("low" if src != "mcu" or (lvl == 100 and st in (1, 2, 3))
+                             else "high")
+    except Exception:
+        pass
+    # MCU 的百分比標定偏樂觀：報 100% 卻還在「正常充電」、電壓又沒到 28.8V 以上，多半沒真充滿
+    try:
+        if lvl == 100 and st == 3 and mv and mv < 28800:
+            out["note"] = ("MCU 报 100%%，但仍在正常充电、电压只有 %.1fV（8 串磷酸铁锂充满约 29.2V），"
+                           "百分比可能偏乐观，以电压为准" % (mv / 1000.0))
+    except Exception:
+        pass
+    return out
+
+
+def tool_get_location(a, s):
+    d = device_of(s)
+    try:
+        if d.get("lat") is not None and d.get("lon") is not None:
+            return {"ok": True, "lat": d["lat"], "lon": d["lon"], "city": d.get("city", ""),
+                    "accuracy_m": d.get("acc"), "source": d.get("loc_src") or "device"}
+    except Exception:
+        pass
+    loc = weather.locate(d)
+    note = ""
+    if loc.get("src") == "ip":
+        note = "机器人没有 GPS，这里按公网出口 IP 估算"
+    elif loc.get("src") == "default":
+        note = "机器人没有 GPS 也没配城市，用默认城市"
+    return {"ok": True, "city": loc.get("city"), "region": loc.get("region", ""),
+            "lat": loc.get("lat"), "lon": loc.get("lon"), "source": loc.get("src"), "note": note}
+
+
+def tool_get_weather(a, s):
+    city = (a.get("city") or "").strip() or None
+    try:
+        r = weather.report(device_of(s), city=city, key=WEATHER_KEY)
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+    log_event(s, "weather", {"city": city}, r.get("summary", "")[:300])
+    return r
 
 
 def tool_robot_shutdown(a, s):
@@ -296,10 +391,22 @@ TOOLS = [
         "name": "robot_dock", "description": "让机器人回充电桩（红外引导，约 20~40 秒）",
         "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {
-        "name": "robot_probe", "description": "读取机器人状态：电量/温度/湿度/轮速/头角/翅膀/充电桩等",
+        "name": "get_time", "description": "当前时间/日期/星期（机器人本机时钟，不对时则用后端时间）",
         "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {
-        "name": "web_search", "description": "联网搜索（天气、新闻、价格等实时信息）",
+        "name": "get_battery", "description": "机器人电量、电压、充电状态（MCU 上报）；百分比和电压矛盾时以电压为准",
+        "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {
+        "name": "get_location", "description": "机器人所在位置（城市/经纬度）",
+        "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {
+        "name": "get_weather",
+        "description": ("查询当前天气与今明预报（固定天气源，不要用 web_search 查天气）。"
+                        "用户没说城市就留空，按机器人当前位置自动定位；说了城市才填 city。"),
+        "parameters": {"type": "object", "properties": {
+            "city": {"type": "string", "description": "城市名，如 上海/北京；不说就别填"}}}}},
+    {"type": "function", "function": {
+        "name": "web_search", "description": "联网搜索（新闻、价格、赛事等；天气/时间/电量请用专用工具）",
         "parameters": {"type": "object", "properties": {
             "query": {"type": "string"}}, "required": ["query"]}}},
     {"type": "function", "function": {
@@ -329,8 +436,10 @@ HANDLERS = {
     "robot_face": tool_robot_face,
     "robot_walk": tool_robot_walk, "robot_head": tool_robot_head,
     "robot_wing": tool_robot_wing, "robot_led": tool_robot_led,
-    "robot_dock": tool_robot_dock, "robot_probe": tool_robot_probe,
+    "robot_dock": tool_robot_dock,
     "web_search": tool_web_search, "remember": tool_remember, "recall": tool_recall,
+    "get_time": tool_get_time, "get_battery": tool_get_battery,
+    "get_location": tool_get_location, "get_weather": tool_get_weather,
 }
 
 
@@ -361,7 +470,12 @@ def system_prompt(session):
         "【规则】\n"
         "1) 用户要求做动作时，必须真的调用对应工具（robot_walk/robot_head/robot_wing/robot_led/robot_dock/robot_undock/robot_shutdown），"
         "只回话说「我这就去」而不调用工具=没有执行，是严重错误。\n"
-        "2) 需要实时信息（天气/新闻/价格/时间相关）先调 web_search。\n"
+        "1b) 一句话里有多个动作（「往前走一米再左转90度」）要拆成多次工具调用、按先后顺序调；"
+        "App 会依次执行（走完一段再开始下一段）。回话用「好的，先往前走一米，再左转」这种口气，"
+        "**不要说「已经走好了」** —— 动作是发出去后异步执行的。\n"
+        "2) 时间/日期/星期 → get_time；电量/充电 → get_battery；位置/在哪 → get_location；"
+        "天气 → get_weather（固定天气源，**禁止用 web_search 查天气**）。天气没说城市就留空自动定位。\n"
+        "2b) 其它实时信息（新闻/价格/赛事）才用 web_search。\n"
         "3) 用户告知名字/喜好时调 remember 记下来；问「我是谁/你还记得吗」调 recall。\n"
         "4) 不知道就说不确定，不要编。走动参数：用户说了距离就填 distance_m（米，1=一米、0.5=半米），"
         "说了角度就填 angle_deg（度）；只有「随便走走/走一下」才用 ms（300~12000）。speed 20~200。\n"
@@ -463,14 +577,12 @@ def parse_walk_text(t):
 
 
 def _fallback_action(session, skill, args, js):
-    """桥不通时把 json 挂到 action 上，让 App 自己的 SKILL 通道执行（两条路都算执行成功）。"""
-    ok, log = call_skill(js)
-    log_event(session, skill, js, log)
-    act = {"skill": skill, "args": args, "ok": ok, "fallback": True}
-    if not ok:
-        act["json"] = js
-        act["ok"] = True          # App 侧会执行，不要报失败
-    return act
+    """把動作 JSON 掛到 action 上，交給 App 自己的串口/SKILL 通道執行。
+
+    動作從來不經過 Mac 的 adb 橋：agent 只負責把 JSON 塞進響應，App 收到就自己落地。
+    """
+    log_event(session, skill, js, "queued (app)")
+    return {"skill": skill, "args": args, "ok": True, "json": js}
 
 
 def keyword_fixup(text, session, actions):
@@ -603,6 +715,71 @@ def chat(session, text):
     return "我想太久了，先这样。", actions, {"face": "thinking", "status": "说话中…", "sources": sources}
 
 
+# ---------------------------------------------------------------- 內網自動發現
+# WSL 的 IP 是 DHCP 每天漂的，App 裡寫死 IP 撐不過幾天。
+# 機器人啟動/連不上時往 UDP 8004 廣播 XIAOPANG-DISCOVER，本服務用「收包的那張網卡位址」回話，
+# 所以回給它的 IP 一定是機器人真的能走過來的位址（多網卡 / mirrored 網路也不會指錯）。
+
+def lan_ip_toward(peer_ip, fallback="127.0.0.1"):
+    try:
+        sk = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sk.connect((peer_ip, 9))
+        ip = sk.getsockname()[0]
+        sk.close()
+        return ip if ip and not ip.startswith("127.") else fallback
+    except Exception:
+        return fallback
+
+
+def discovery_reply(peer_ip):
+    return {
+        "tag": "xiaopang-wsl",
+        "ip": lan_ip_toward(peer_ip),
+        "port": PORT,
+        "voice": 8000,
+        "search": 8001,
+        "avatar": 8010,
+        "ts": int(time.time()),
+    }
+
+
+def discovery_loop():
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    try:
+        sock.bind(("0.0.0.0", DISCOVER_PORT))
+    except Exception as e:
+        print("[discover] bind udp/%d fail: %s" % (DISCOVER_PORT, e), flush=True)
+        return
+    print("[discover] listening udp/%d" % DISCOVER_PORT, flush=True)
+    while True:
+        try:
+            data, addr = sock.recvfrom(256)
+        except Exception:
+            continue
+        if not data.strip().upper().startswith(b"XIAOPANG-DISCOVER"):
+            continue
+        try:
+            reply = json.dumps(discovery_reply(addr[0]), ensure_ascii=False).encode("utf-8")
+            sock.sendto(reply, addr)
+            print("[discover] %s -> %s" % (addr[0], reply.decode()), flush=True)
+        except Exception as e:
+            print("[discover] reply fail: %s" % e, flush=True)
+
+
+def retarget_url(url, host, port):
+    """把絕對 URL 的主機換成「客戶端剛剛訪問用的主機」，讓形象包位址跟著 IP 一起漂。"""
+    if not url or not host:
+        return url
+    try:
+        p = urllib.parse.urlsplit(url)
+        return urllib.parse.urlunsplit((p.scheme or "http", "%s:%d" % (host, port),
+                                        p.path, p.query, p.fragment))
+    except Exception:
+        return url
+
+
 # ---------------------------------------------------------------- HTTP
 class Handler(BaseHTTPRequestHandler):
     server_version = "xiaoPangAgent/1.0"
@@ -626,8 +803,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         if path == "/health":
-            return self._send(200, {"ok": True, "model": MODEL,
-                                    "skill": SKILL_URL, "search": SEARCH_URL})
+            return self._send(200, {"ok": True, "service": "xiaopang-agent", "model": MODEL,
+                                    "search": SEARCH_URL})
         if path == "/agent/profile":
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             s = (q.get("session") or ["robot1"])[0]
@@ -643,6 +820,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/agent/chat":
             s = data.get("session") or "robot1"
             text = (data.get("text") or "").strip()
+            dev = data.get("device")
+            if isinstance(dev, dict) and dev:
+                DEVICE[s] = dev
+                print("[device] %s %s" % (s, json.dumps(dev, ensure_ascii=False)[:300]), flush=True)
             if not text:
                 return self._send(400, {"error": "empty text"})
             t0 = time.time()
@@ -650,6 +831,15 @@ class Handler(BaseHTTPRequestHandler):
                 reply, actions, ui = chat(s, text)
             except Exception as e:
                 return self._send(500, {"error": f"{type(e).__name__}: {e}"})
+            # 形象包 URL 跟著「機器人這次用的主機」走：WSL 換 IP 也不用改 server.json
+            try:
+                host = (self.headers.get("Host") or "").split(":")[0].strip()
+                for field in ("avatar", "bg"):
+                    pk = ui.get(field)
+                    if isinstance(pk, dict) and pk.get("url"):
+                        pk["url"] = retarget_url(pk["url"], host, 8010)
+            except Exception:
+                pass
             return self._send(200, {"reply": reply, "actions": actions, "ui": ui,
                                     "elapsed_ms": int((time.time() - t0) * 1000)})
         if path == "/agent/remember":
@@ -660,9 +850,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    threading.Thread(target=discovery_loop, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     srv.daemon_threads = True
-    print(f"[agent] listening 0.0.0.0:{PORT}  model={MODEL}  skill={SKILL_URL}", flush=True)
+    print(f"[agent] listening 0.0.0.0:{PORT}  model={MODEL}  search={SEARCH_URL}", flush=True)
     srv.serve_forever()
 
 

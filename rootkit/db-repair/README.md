@@ -88,3 +88,64 @@ $ adb shell 'dumpsys activity processes | grep -c "PERS.*robot.services"'
 ```sh
 adb shell 'rm -rf /sdcard/efrobot/crash_old_*'   # 慢，建議後台跑
 ```
+
+---
+
+# 第二種崩潰循環：`cn.efrobot.speech` × 缺 `com.efrobot.setupwizard`
+
+## 症狀
+
+屏幕每 1~2 秒閃一次：本 App（`com.dsh.ai`，也是預設 HOME）畫面剛出來就被
+`cn.efrobot.speech/com.efrobot.speech.output.view.MainActivity` 蓋掉，再閃回本 App。
+`ps | grep cn.efrobot.speech` 的 PID 每 2 秒換一個，`/sdcard/efrobot/crash/` 每次 +1
+（檔名多為 `..._1970-01-02_...`，因為開機時鐘還沒對時）。
+
+## 根因
+
+```
+java.lang.IllegalArgumentException: Unknown component
+  ComponentInfo{com.efrobot.setupwizard/com.efrobot.setupwizard.home.HomeActivity}
+  at android.content.pm.IPackageManager$Stub$Proxy.getComponentEnabledSetting
+  at android.app.ApplicationPackageManager.getComponentEnabledSetting
+  at com.efrobot.speech.ScenesManager$1.onFinish(ScenesManager.java:772)
+  at com.efrobot.speech.utils.AsyncDataLoader.onPostExecute(AsyncDataLoader.java:83)
+```
+
+`ScenesManager` 每次啟動都去查 setupwizard 的 `home.HomeActivity` 是否啟用，而
+`com.efrobot.setupwizard` 被改名成 `/system/app/robot-setupwizard.apk.off`（見
+`rootkit/docs/robot_settings.txt` 裡還是 `robot-setupwizard.apk`），套件不存在 →
+`getComponentEnabledSetting` 直接拋 `IllegalArgumentException` → 進程死 →
+`startService` 把它拉起來 → 再崩，無限循環。
+
+不是本 App 開機自啟的問題：`BootReceiver → KioskService` 只啟服務，`com.dsh.ai` 也沒有任何
+init.d / init.rc 掛鉤；閃退假象來自「speech 崩掉 → 系統退回 HOME → 正好是本 App → speech 又被拉起」。
+
+## 修法
+
+讓套件「**存在但不運行**」，不重開機、不動 `/system`：
+
+```sh
+adb shell pm install -r /system/app/robot-setupwizard.apk.off   # 直接裝進 /data/app
+```
+
+- `/system` 裡繼續保持 `.off`，不恢復廠商引導向導；
+- 包名存在後 `getComponentEnabledSetting` 正常返回 `enabled=0`（DEFAULT）+ `stopped=true`；
+- 它沒有 `BOOT_COMPLETED` 接收器，自己不啟動，只負責讓那個查詢不再拋異常。
+
+## 驗證
+
+```sh
+adb shell 'ls /sdcard/efrobot/crash | wc -l'          # 743 → 數字不再增長
+adb shell 'ps | grep "cn.efrobot.speech$"'             # PID 連續 30 秒不變
+adb shell 'dumpsys activity activities | grep mResumedActivity'   # 一直停在 com.dsh.ai
+```
+
+實測：修完 PID 穩定；`adb reboot` 後再測 30 秒 PID 不變、崩潰日誌 0 新增、前台仍是 `com.dsh.ai`。
+
+## 注意
+
+- `pm disable com.efrobot.setupwizard` 在這台機器上會被 OOM 殺掉（輸出 `Killed`，rc=137），別指望它；
+- 修復只依賴 `/data/app/com.efrobot.setupwizard-1.apk` 這份安裝。factory reset 或
+  `pm uninstall com.efrobot.setupwizard` 之後循環會復發；
+- 想永久固化：`mount -o rw,remount /system`（31337 root shell 有 CAP_SYS_ADMIN，實測成功）後把
+  `.off` 改回 `.apk`，重開機由 PackageManager 直接掃到，但要接受引導向導重新進入 HOME 候選。

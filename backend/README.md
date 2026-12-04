@@ -9,43 +9,83 @@
 
 | 端口 | 子目录 | 主机 | 作用 | 启动 |
 |---|---|---|---|---|
-| 8002 | [`agent/`](agent/) | WSL `.132` | DeepSeek 工具循环、记忆、动作日志、界面下发 | `./deploy_agent.sh`（从 Mac 推上去） |
-| 8003 | [`agent/`](agent/) | Mac `.88` | HTTP → `adb` → `SKILL` 广播，把技能落到机器人 | `./start_bridge.sh` |
-| 8000 | [`voice/`](voice/) | WSL `.132` | faster-whisper ASR + Piper TTS（OpenAI 兼容） | `~/voice/restart.sh`（服务器端） |
-| 9880 | [`voice/gptsovits/`](voice/gptsovits/) | WSL `.132` | GPT-SoVITS `dania` 克隆音色 | `~/voice/start_dania.sh` |
-| 8001 | [`search/`](search/) | Mac `.88` | 联网搜索（bing/ddg/baidu，可插 tavily/brave/bocha） | `./start_search.sh` |
-| 8010 | [`avatar/`](avatar/) | WSL `.132` | 形象包 / 背景包清单与 zip 下发 | `./publish.sh`（服务器端） |
+| 8002 | [`agent/`](agent/) | WSL（IP 每漂） | DeepSeek 工具循环、记忆、动作日志、界面下发 | `./deploy_agent.sh`（从 Mac 推上去） |
+| 8004/udp | [`agent/`](agent/) | WSL（IP 每漂） | 内网自动发现：应答机器人的 `XIAOPANG-DISCOVER` 广播 | 跟 agent 同进程 |
+| 8000 | [`voice/`](voice/) | WSL（IP 每漂） | faster-whisper ASR + Piper TTS（OpenAI 兼容） | `~/voice/restart.sh`（服务器端） |
+| 9880 | [`voice/gptsovits/`](voice/gptsovits/) | WSL（IP 每漂） | GPT-SoVITS `dania` 克隆音色 | `~/voice/start_dania.sh` |
+| 8001 | [`search/`](search/) | WSL（只绑 127.0.0.1） | 联网搜索（bing/ddg/baidu），只给 agent 调 | `bot2@search` |
+| 8010 | [`avatar/`](avatar/) | WSL（IP 每漂） | 形象包 / 背景包清单与 zip 下发 | `./publish.sh`（服务器端） |
 
 依赖方向（箭头 = 谁调谁）：
 
 ```
-app-ai-chat ──▶ agent:8002 ──▶ skill_bridge:8003 ──▶ adb ──▶ 机器人串口
-                    │
-                    ├──▶ search:8001     （要联网时）
-                    └──▶ avatar:8010     （下发 ui.avatar / ui.bg）
+app-ai-chat ──▶ agent:8002 ──▶ search:8001   （要联网时）
+     │              │
+     │              └──▶ avatar:8010         （下发 ui.avatar / ui.bg）
+     └──▶ voice:8000 ──▶ （音色 dania 时再调 :9880）
 
-app-ai-chat ──▶ voice:8000 ──▶ （音色 dania 时再调 :9880）
+agent 返回的 actions[].json 由 App 自己执行（串口 /dev/ttyS1 + SKILL 广播）
 ```
 
-> 机器人当前**直连 WSL**（`192.168.22.132:8002` 与 `:8010`），Mac 上的 8002/8010 隧道已废弃，
-> `start_bridge.sh` 只剩 :8003。
+> **Mac 不在这条链路里**：没有 8002/8010 隧道，也没有 adb 技能桥（`skill_bridge.py` 已删除）。
+> 机器人 ↔ WSL 直连，动作在 App 本地落地。
+> WSL 的 IP 由 DHCP 每天漂（`.132` → `.173` → `.190` 都见过），**任何地方都不要写死后端 IP**，
+> 机器人靠 UDP 8004 自动发现 —— 见下一节。
+
+---
+
+## 地址不固定：UDP 8004 自动发现
+
+现场网络不给固定 IP，WSL 的地址每天都会变。所以后端地址由机器人自己找：
+
+1. **后端起应答器**：`agent_server.py` 里 `discovery_loop()` 绑 `0.0.0.0:8004`，
+   收到 `XIAOPANG-DISCOVER` 就用「收包的那张网卡的地址」回一条 JSON：
+   `{"tag":"xiaopang-wsl","ip":...,"port":8002,"voice":8000,"search":8001,"avatar":8010}`
+   —— 用收包网卡地址是为了多网卡 / mirrored 网络下也不会指错。
+2. **App 三级探测**（`MainActivity.discoverHost()`）：
+   - prefs 里上次成功的 `host` → 直接打 `/health`（通常 100 ms 内命中）；
+   - UDP 广播（`255.255.255.255` + 各网卡广播地址）；
+   - 兜底扫本网段（/22 以内）的 8002，用 `/health` 里的 `"service":"xiaopang-agent"` 认人，
+     实测 510 个地址约 3 秒。
+3. **触发时机**：应用启动、`/agent/chat` 失败、以及每 60 秒的后台巡检（连续 2 次失败才切，
+   避免一次抖动就换地址）。
+4. **形象包 URL 跟着走**：agent 返回 `ui.avatar/url` 时按请求的 `Host` 重写（`retarget_url`），
+   所以 `avatar/server.json` 里的 `public_base` 写死也没关系，不用跟着 IP 改。
+
+前置条件：Windows 防火墙放行 UDP 8004（WSL 是 mirrored 网络，入站默认被拦）：
+
+```powershell
+netsh advfirewall firewall add rule name="WSL-DISCOVER-8004" dir=in action=allow ^
+  protocol=UDP localport=8004 remoteip=192.168.22.0/23 profile=any
+```
+
+验证（任意内网机器，应收到一条 JSON）：
+
+```bash
+python3 -c "import socket;s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);\
+s.setsockopt(socket.SOL_SOCKET,socket.SO_BROADCAST,1);s.settimeout(3);\
+s.sendto(b'XIAOPANG-DISCOVER',('255.255.255.255',8004));print(s.recvfrom(512)[0].decode())"
+```
+
+广播被 AP / 防火墙挡掉也不影响使用 —— 会退到扫描，只是慢 3 秒。
 
 ---
 
 ## 起服务的顺序
 
 ```bash
-# ① Mac：搜索 + 技能桥（先起，agent 要回调）
-cd backend/search && ./start_search.sh
-cd ../agent     && ./start_bridge.sh
+# ① 把大脑推到 WSL 并重启
+cd backend/agent && ./deploy_agent.sh      # 会顺带 curl /health
 
-# ② Mac：把大脑推到 WSL 并重启
-cd ../agent && ./deploy_agent.sh      # 会顺带 curl /health
-
-# ③ WSL：语音与形象（重开 Windows/WSL 后必做，tmux 不跨重启）
+# ② WSL：语音（重开 Windows/WSL 后必做；agent/search/avatar 由 systemd 用户服务拉起）
 ssh -p 12333 poyen@frp-toe.com '~/voice/restart.sh'
+
+# ③ 形象包只在改了美术时才需要重新发布
 ssh -p 12333 poyen@frp-toe.com 'cd ~/assets/live2d && ./publish.sh'
 ```
+
+> Mac 侧**没有要起的服务了**。搜索在 WSL（`bot2@search`），技能桥已删除。
+> WSL 侧五个服务：`systemctl --user status 'bot2@*'`（agent / voice / search / avatar / dania）。
 
 ---
 
@@ -53,12 +93,16 @@ ssh -p 12333 poyen@frp-toe.com 'cd ~/assets/live2d && ./publish.sh'
 
 ### agent（大脑，:8002）
 
-- **配置**：`cp config.example.json config.json`，填 `deepseek_key`。
+- **配置**：`cp config.example.json config.json`，填 `deepseek_key`；
+  `weather_key` 选填（和风天气），不填就自动用 Open-Meteo。
   `config.json` 已被 `.gitignore` 忽略，别提交。
 - **纯标准库**写的 HTTP 服务 —— WSL 上没有 fastapi/uvicorn 默认环境，所以刻意零依赖。
-- 9 个 tool：`robot_walk / robot_head / robot_wing / robot_led / robot_dock /
-  robot_undock / robot_shutdown / robot_probe / web_search / remember / recall`。
+- 15 个 tool：机器人动作 7 个（`robot_walk/head/wing/led/dock/undock/shutdown/face`）、
+  本机状态 3 个（`get_time / get_battery / get_location`，读 App 每轮上报的 `device` 字段）、
+  天气 1 个（`get_weather`，固定数据源 + 自动定位）、`web_search`、`remember / recall`。
   模型被要求**先调工具再回话**，所以动作一定真的下发。
+- 天气/定位在 [`agent/weather.py`](agent/weather.py)：和风（有 key）→ Open-Meteo → wttr.in；
+  定位顺序是 设备经纬度 → 设备城市 → 公网 IP → 默认城市。
 - 接口：`POST /agent/chat`、`GET /agent/profile`、`POST /agent/remember`、`GET /health`。
 - 距离/角度换算常量在 `agent_server.py`（`MM_S_PER_SPEED` / `TRACK_MM` / `WALK_MS_CAP`），
   跑 `calibrate_walk.py` 会写 `calib.json`，部署时一起带上。
@@ -95,7 +139,6 @@ ssh -p 12333 poyen@frp-toe.com 'cd ~/assets/live2d && ./publish.sh'
 curl -s localhost:8002/health                       # 大脑
 curl -s localhost:8000/health                       # 语音（只有 voice 活着时也是 ok）
 curl -s -o /dev/null -w '%{http_code}\n' localhost:9880/   # dania 挂了会是 000
-curl -s localhost:8003/health                       # 技能桥
 curl -s localhost:8001/health                       # 搜索
 curl -s localhost:8010/avatars/index.json           # 形象清单
 ssh -p 12333 poyen@frp-toe.com 'tmux ls'            # voice / dania 两个 session 在不在

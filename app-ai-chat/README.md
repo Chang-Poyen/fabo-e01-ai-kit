@@ -68,13 +68,15 @@
 | `2` | `HEADKEY_STATE_STOP` | 急停 |
 | `-10000` | `UNKNOWN` | 无效 |
 
-之前代码把 `1` 和 `2` 都当"按下说话"，所以拍头（1）会直接开麦。现在分开：
+之前代码把 `1` 和 `2` 都当"按下说话"，所以拍头（1）会直接开麦。后来分开成「1=摸头、2=开麦」，
+但**实机上同一个「按头」动作有时报 1、有时报 2**（MCU 侧没个准），只认 2 会漏掉一半的按压。
 
-- **`1` = 摸头**：只放一遍摸头动画（`onHeadPat`），**不开麦**，日志 `HEAD pat state=1`，
-  台词框右上角显示「嘿嘿…」1.2 秒。
-- **`2` = 开麦**：按住录、松开停，和以前一样；不放摸头动画。
-- 也就是说：头被摸到（1）和头被按下说话（2）是两件事，互不干扰。
+2026-12-04 改成**按住时长判定**：
+
+- **按住 ≥ 220 ms → 开麦录音**（不管报的是 1 还是 2），松开结束、送 ASR。
+- **短按 < 220 ms → 摸头动画**（`onHeadPat`），日志 `HEAD up held=xxms ptt=false`。
 - 点台词框 / 菜单「语音」仍然可以开始 / 停止聆听。
+- 日志：`HEAD 0 -> 1` / `HEAD 0 -> 2` 是原始状态，`HEAD up held=…ms ptt=…` 是判定结果。
 
 摸头动画不是程序糊的位移，是**用模型自己的角度参数烘焙出来的 6 帧**（`bake/render.js pat`）：
 `ParamAngleZ` 歪头 `[0,7,11,8,3,0]`、`ParamAngleY` 低头 `[0,3,6,4,2,0]`，配「开心兴奋」的眯眼笑，
@@ -305,16 +307,83 @@ Agent 模式（後端連上）時，**表情 / 狀態 / 氣泡文案 / 來源 / 
 App 保留原有對話 UI，底部多一個 **「后端」** 按鈕：
 
 - 灰色「后端」= 本地模式（直連 DeepSeek + 聯網搜索 + 回覆附 JSON 執行動作）
-- 綠色「后端✓」= 已連 Agent（記憶/檔案/技能由後端工具循環執行）
+- 綠色「后端✓」= 已連 Agent（記憶/檔案/工具決策在後端，**動作仍由 App 本地執行**：
+  agent 回 `actions[]`，每條帶 `json`，`runAgentActions()` 解析後丟給 `RobotMove` 走串口）
 
-設置裡新增 **Agent 後端地址**，例如 `http://192.168.22.88:8002/agent/chat`；
-留空就純本地。也可以用廣播免點屏配置：
+### 連續動作（走完一段再轉）
 
-```sh
-adb shell "am broadcast -f 0x20 -a com.dsh.ai.DEBUG_CONFIG --es agent http://192.168.22.88:8002/agent/chat"
+一句話拆成多條動作（「往前走 1 米再左轉 90 度」）時，`runAgentActions()` 不再連發，
+而是全部塞進 `moveQueue`，由單線程 `motionExec` 一條一條執行：
+
+```
+SEQ exec wheel forward speed=150 ms=2667 dist=400mm
+SEQ motion done in 4203ms                      ← 等輪速回到 0（連續 2 次）才算這段走完
+SEQ exec wheel left speed=150 ms=2340 turn=90deg
+SEQ motion done in 3568ms
+SEQ done
 ```
 
-架構、工具清單、記憶接口見 [`../../agent/README.md`](../../agent/README.md)。
+- 完成判定：每 150 ms 讀一次 `getLeftWheelSpeed/getRightWheelSpeed`，**先動起來再連續兩次為 0** = 停穩；
+  讀不到輪速就退回 `ms + 4s` 超時兜底；壓根沒動起來（被擋）2.5 s 就跳過，不乾等。
+- `stop` / `dock` / `undock` / 關機不排隊，直接執行；新一輪指令會清掉還沒跑的舊隊列。
+- 動作是異步下發的，所以回覆口氣改成「好的，先往前走一米，再左轉」，不再說「已經走好了」。
+
+### 每輪上報的 `device`（時間 / 電量 / 位置）
+
+`agentChatOnce()` 會在請求體裡多帶一份本機狀態，後端的 `get_time / get_battery /
+get_location / get_weather` 都讀它：
+
+```json
+{"time":"1970-01-02 10:54:35","epoch":96875,"tz":"Asia/Shanghai","uptime_s":9281,
+ "battery":100,"battery_src":"mcu","battery_mv":28203,"battery_state":3,
+ "battery_raw":153,"battery_temp":30,"charging":true,"city":"上海"}
+```
+
+- **時間**：本機 `SimpleDateFormat`。這台開機沒對時（1970），後端會比對 epoch，
+  差超過一天就用後端時間，所以問「幾點」不會答 1970。
+- **電量**：**以下位機 MCU 為準**（`RobotMove.batteryLevel/Voltage/State`）。
+  ⚠️ Android 的 `/sys/class/power_supply/battery/` 在這台是空殼：`present=0`、`voltage_now=0`、
+  `capacity` 恆為 100 —— 拿它上報會永遠「滿電」，只能當最後兜底（`battery_src` 會標 `sysfs-stub`）。
+  MCU 的百分比本身也偏樂觀（實測 100% 時電壓只有 28.2V，8 串磷酸鐵鋰充滿約 29.2V），
+  所以一起上報電壓/充電狀態，讓後端能對照。
+- **位置**：只有 `passive`/`fused` provider，拿不到 fix；`lastKnownLocation()` 能拿到就上報經緯度，
+  拿不到就靠設置裡的 **所在城市**（留空則後端按公網 IP 猜）。
+  城市也能廣播設置：`adb shell "am broadcast -f 0x20 -a com.dsh.ai.DEBUG_CONFIG --es city 上海"`
+
+設置裡新增 **Agent 後端地址**；留空也行 —— App 會自己找。也可以用廣播免點屏手動指定：
+
+```sh
+adb shell "am broadcast -f 0x20 -a com.dsh.ai.DEBUG_CONFIG --es agent http://192.168.22.190:8002/agent/chat"
+```
+
+### 後端地址自動發現（IP 每天漂）
+
+現場不給固定 IP，WSL 的地址每天 DHCP 換一次（`.132` → `.173` → `.190` 都出現過），
+所以 App 端不再依賴寫死地址。`MainActivity.discoverHost()` 三級探測：
+
+| 順序 | 手段 | 耗時 | 說明 |
+|---|---|---|---|
+| 1 | prefs 裡上次成功的 `host` → `GET /health` | ~0.1 s | 地址沒變時走這條，幾乎無感 |
+| 2 | UDP 廣播 `XIAOPANG-DISCOVER`:8004 | ~1.6 s | agent 用「收包網卡地址」回 JSON（ip/port/voice/search/avatar） |
+| 3 | 掃本網段 `/22` 內的 8002 | ~3 s（510 個地址實測） | 廣播被 AP/防火牆擋掉時的兜底；用 `/health` 的 `"service":"xiaopang-agent"` 認人 |
+
+觸發時機：**應用啟動**、`/agent/chat` 拋異常、以及**每 60 秒後台巡檢**（連續 2 次失敗才切）。
+找到後把 `agent / asr / tts`（必要時 `search`）一起換掉並寫回 prefs，日誌裡是：
+
+```
+DISCOVER cached 192.168.22.190
+DISCOVER udp {"tag": "xiaopang-wsl", "ip": "192.168.22.190", ...}
+DISCOVER scan 510 hosts → DISCOVER scan hit 192.168.22.190
+DISCOVER applied host=192.168.22.190 agent=http://192.168.22.190:8002/agent/chat
+GUARD agent unreachable 2 → GUARD switched to 192.168.22.190 ok=true
+```
+
+形象包 URL 由 agent 按請求的 `Host` 重寫，所以換 IP 後 `ui.avatar.url` / `ui.bg.url`
+自動變成新地址，不用改 `server.json`。從零安裝（清過資料）時，發現成功會自動把
+「後端✓」打開，不需要再手動點。
+
+架構、工具清單、記憶接口見 [`../../agent/README.md`](../../agent/README.md)，
+廣播應答那一側見 [`../../backend/README.md`](../../backend/README.md#地址不固定udp-8004-自动发现)。
 
 ## 外骨骼盤點與技能通道
 
@@ -332,14 +401,82 @@ Agent 用的 function schema 在 [`../../exoskeleton/capabilities.json`](../../e
 
 ## 自启方案（重点）
 
-三层保障，解决“自启难”：
+三层保障：
 
 1. **BOOT_COMPLETED**：`BootReceiver` 开机启动 `KioskService` 并拉起主界面。
-2. **HOME 候选**：`MainActivity` 声明了 `category.HOME`，可被设为默认桌面；
-   脚本会尝试 `pm disable com.efrobot.launcher`，让本 App 成为唯一桌面。
-3. **KioskService 抢前台**：前台服务每 2 秒检查，发现 `MainActivity` 不在前台就
-   `startActivity(REORDER_TO_FRONT)` 拉回来——原厂脸即使自启，也会在 2 秒内被盖掉。
-   （系统 4.4 允许后台启动 Activity；返回键被吞掉，只能长按标题 →「退出应用」。）
+2. **HOME 候选**：`MainActivity` 声明了 `category.HOME`，可被设为默认桌面。
+3. **KioskService 抢前台**：前台服务每 200 ms 看一眼，发现前台不是我们就
+   `startActivity(REORDER_TO_FRONT)` 拉回来（1.2 秒冷却）。
+
+### 原厂脸 / 这台 ROM 会杀我们的进程
+
+合盖时原厂会把自己的脸顶到前台：
+
+```
+cn.efrobot.speech/com.efrobot.speech.output.view.MainActivity
+触发：android.intent.action.MASK_CHANGED + KEYCODE_MASK_CLOSE（那张黄脸）
+```
+
+**已经永久禁掉了**（2026-12-04 实测，重启后仍然有效）。`pm disable` 不行——
+这台机器的 `pm list` 正常，但一执行 `pm disable` 进程就被 **Killed（rc=137）**，
+应该是 ROM 的安全钩子。绕过去的办法是直接改 PackageManager 的持久化文件：
+
+```sh
+# 1) /data/system/users/0/package-restrictions.xml，在 <preferred-activities> 之前插
+<pkg name="cn.efrobot.speech">
+    <disabled-components>
+        <item name="cn.efrobot.speech/.output.view.MainActivity" />
+    </disabled-components>
+</pkg>
+
+# 2) 必须硬重启！普通 reboot 会让 system_server 关机时把内存副本写回去，改动被覆盖
+sync; echo b > /proc/sysrq-trigger
+```
+
+验证：
+
+```sh
+adb shell "dumpsys package cn.efrobot.speech | grep disabledComponents"   # 有记录
+adb shell "am start -n cn.efrobot.speech/com.efrobot.speech.output.view.MainActivity"  # 起不来
+adb shell "am broadcast -a android.intent.action.MASK_CHANGED --ez KEYCODE_MASK_CLOSE true"  # 不再出脸
+```
+
+speech 进程照常活着（pid 稳定、没有崩溃循环），它的 TTS / 场景广播还在，只是「脸」那个 Activity 被禁了。
+原始文件备份在 `/data/local/tmp/pr.bak`，要恢复就把那段删掉再 sysrq 重启一次。
+
+### 原厂语音（开机 / 回充提示音）→ 已换成我们的
+
+厂商的提示音链路：`com.efrobot.robot.services` 的 `CoreService.speak()` 只把文字塞进
+`com.efrobot.speech.voice.ACTION_TTS` 广播，真正出声的是 `cn.efrobot.speech`。而它注册的是
+**动态 receiver**（不像「脸」那样能单独禁组件），所以想彻底闭嘴只能把整个 speech 包拿掉：
+
+```sh
+adb shell "mount -o rw,remount /system"
+adb shell "mv /system/app/robot-speech.apk /system/app/robot-speech.apk.off"
+# 重启（2026-12-04 实测：包消失、robot.services / robot.core / launcher 的 pid 稳定、不崩溃）
+```
+
+原厂不说了，这些提示改由**我们的 App** 用 WSL `:8000` 的 TTS 说（`KioskService.say()`）：
+
+| 时机 | 台词 |
+|---|---|
+| 开机后 ~12 s | 「小胖启动啦，随时待命～」 |
+| 收到回充动作（dock） | 「我回充电桩啦～」 |
+| 充电状态 → 3（开始充电） | 「开始充电啦，充满我叫你～」 |
+| 充电状态 → 5（充满） | 「电充满啦～」 |
+
+调试：`adb shell "am broadcast -a com.dsh.ai.SAY --es text '测试'"`，日志里应出现 `SAY ok 测试`。
+
+另外实测发现：**只要别的 App 到前台，我们的进程就被系统 SIGKILL**
+（起爱奇艺、原厂桌面都能复现；`/proc/<pid>/oom_adj` 是 0、没有 tombstone、
+日志里也没有 CRASH，不是我们崩溃，是外部直接杀的）。进程一死，KioskService 也没了，
+所以光靠「抢前台」救不回来。
+
+> **2026-12-04 15:0x 起，「6 秒复活闹钟」已按需求移除。**
+> 之前用 `AlarmManager` 每 6 秒重复唤醒 `RespawnReceiver`，进程被杀后能在 2 秒内把界面拉回来；
+> 代价是任何 App 到前台都会被几秒内顶掉。现在只保留 KioskService 里的「抢前台」巡视（进程活着时有效），
+> 进程被杀后不会自动回来。老版本留下的闹钟由 `KioskService.cancelLegacyRespawn()` 在启动时一次性取消
+> （`dumpsys alarm | grep repeatInterval=6000` 应为 0）。
 
 > 換簽名重裝後，「選擇桌面」對話框會再彈一次：選「AI 對話系統」+「始終」。
 

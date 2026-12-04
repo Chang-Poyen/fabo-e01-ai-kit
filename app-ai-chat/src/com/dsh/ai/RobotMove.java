@@ -580,7 +580,33 @@ public final class RobotMove {
                 + " R=" + i("getRightWheelSpeed") + "/" + i("getRightWheelDirection");
     }
 
+    /** 充電狀態：0 未充、1 線充、2 涓流、3 正常、4 浮充、5 完成；-1 = SDK 未就緒。 */
     public int batteryState() { return isReady() ? i("getBatteryState") : -1; }
+
+    /** 電量百分比：由下位機 MCU 上報（**不是** Android 那個 stub）。-1 = 讀不到。 */
+    public int batteryLevel() {
+        int v = isReady() ? i("getBatteryLevel") : -1;
+        return (v >= 0 && v <= 100) ? v : -1;
+    }
+
+    /** 電池電壓 mV（實測 28182 ≈ 28.18 V）。-1 = 讀不到。 */
+    public int batteryVoltage() {
+        int v = isReady() ? i("getBatteryVoltage") : -1;
+        return v > 1000 ? v : -1;
+    }
+
+    /** 電池健康/循環之類的附帶指標，原樣返回（可能 -10000）。 */
+    public int batteryPerformance() { return isReady() ? i("getBatteryPerformance") : -1; }
+
+    /** 下位機上報的「電量原始值」（index 3 BATTERY_STATUS_ELECTRIC，和百分比不是一回事）。 */
+    public int electricRaw() { return isReady() ? i("getElectric") : -1; }
+
+    /** 左右輪當前轉速（負值 = 反轉）。讀不到返回 -1；動作隊列用它判斷「這一段走完沒有」。 */
+    public int wheelSpeed(boolean left) {
+        if (!isReady()) return -1;
+        int v = i(left ? "getLeftWheelSpeed" : "getRightWheelSpeed");
+        return v > -1000 ? v : -1;
+    }
 
     /** 重新連上充電樁（undock 裡的 disconnect 之後回樁前要補這一步）。 */
     public boolean connectPile() {

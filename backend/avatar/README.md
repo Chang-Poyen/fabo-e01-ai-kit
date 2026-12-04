@@ -75,8 +75,9 @@ live2dcubismcore.min.js）把每个表情渲染成透明 PNG，机器人只负�
                                                       └──────────────────────────┘
 ```
 
-> **2026-12-02 起机器人直连 WSL**（内网可达），Mac 上的 8002 / 8010 隧道已去掉，
-> `../agent/start_bridge.sh` 现在只剩 adb 技能通道（:8003）。
+> **机器人直连 WSL**（内网可达），Mac 上没有任何隧道或技能桥了。
+> WSL 的 IP 每天漂，`ui.avatar.url` / `ui.bg.url` 由 agent 按请求的 `Host` 重写
+> （`retarget_url`），所以 `server.json` 里的 `public_base` 写死也不影响机器人下载。
 
 ### 协议：`/agent/chat` 的 `ui` 字段
 
@@ -204,13 +205,10 @@ node bake/render.js out ./pack             # 烘焙 8 个表情 × 睁/闭 → p
 # Mac：把服务和配置传到 WSL（首次或改了 server.json/asset_server.py）
 scp -P 12333 asset_server.py server.json publish.sh poyen@frp-toe.com:~/assets/live2d/
 
-# WSL：打包 + 重启资源服务
+# WSL：打包 + 重启资源服务（systemd 用户服务，占 :8010）
 ssh -p 12333 poyen@frp-toe.com 'cd ~/assets/live2d && ./publish.sh'
 
-# Mac：把 8010 也开一条隧道（start_bridge.sh 已经带上了）
-cd ../agent && ./start_bridge.sh
-
-# 验证
+# 验证（在 WSL 本机跑，:8010 绑 0.0.0.0，内网也能直连）
 curl -s http://127.0.0.1:8010/avatars/index.json | python3 -m json.tool
 curl -s -o /dev/null -w '%{http_code} %{size_download}\n' \
   http://127.0.0.1:8010/avatars/deepseek_chan/1.0.0.zip

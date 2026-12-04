@@ -4,10 +4,15 @@
     android:versionCode="26"
     android:versionName="1.3.13-distangle-r11">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 判斷前台是不是原廠的臉（KioskService 踢人用），API 19 是安裝期權限 -->
+    <uses-permission android:name="android.permission.GET_TASKS"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+    <!-- 上報位置給 agent（這台沒有 GPS，拿不到就退回城市/IP 定位） -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <application android:label="AI 对话系统">
         <activity android:name=".MainActivity"
             android:exported="true"

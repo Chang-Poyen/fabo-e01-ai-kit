@@ -32,7 +32,8 @@
 | `exoskeleton/exo.sh` | adb 技能通道（繞過對話） | 30 |
 | `re/out/robot-core/.../task/WheelTask.java` | 原廠協議真值：257 前 / 260 後 / 261 停 | 15–25、396 |
 
-Mac 端到機器人的通道：`agent/skill_bridge.py`（:8003 → adb），但 App 已改成後端直接下發 actions，橋只是備用。
+動作通道只有一條：agent 把 `actions[].json` 隨回覆下發，App 用 `RobotMove` 落串口。
+2026-12-04 起 Mac 的 `agent/skill_bridge.py`（:8003 → adb）已刪除，不再有第二條路。
 
 ---
 

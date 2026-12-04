@@ -40,16 +40,23 @@ Bot2/
    └───────┬───────────────────────┬─────────────────────┬──────────────┘
            │ POST /agent/chat      │ /v1/audio/*         │ 下载形象包
            ▼                       ▼                     ▼
-   ┌────── WSL 192.168.22.132 ──────┐  ┌─ Mac 192.168.22.88 ─┐
-   │ :8002 agent  （DeepSeek 工具循环）│  │ :8001 联网搜索        │
-   │ :8000 voice  （faster-whisper+Piper）│ :8003 技能桥 → adb   │
-   │ :8010 avatar （形象/背景包）      │  │ :8004 UDP 发现        │
-   │ :9880 dania  （GPT-SoVITS 克隆音色）│ └─────────────────────┘
-   └────────────────────────────────┘
+   ┌──── WSL 192.168.22.x（DHCP 每天漂）────┐
+   │ :8002 agent  （DeepSeek 工具循环）      │
+   │ :8000 voice  （faster-whisper + Piper） │
+   │ :8010 avatar （形象 / 背景包）          │
+   │ :8001 search （只绑 127.0.0.1，agent 调）│
+   │ :8004/udp 发现（应答广播）              │
+   │ :9880 dania  （GPT-SoVITS 克隆音色）    │
+   └────────────────────────────────────────┘
 ```
 
-> **2026-12-02 起机器人内网直连 WSL**，Mac 上原来给 8002/8010 开的隧道已去掉，
-> `backend/agent/start_bridge.sh` 只剩 adb 技能通道（:8003）。
+> **Mac 不在鏈路裡**：沒有隧道、沒有 adb 技能橋（`skill_bridge.py` 已刪）。
+> 動作由 agent 隨回覆下發 `actions[].json`，App 收到就用串口 `/dev/ttyS1` / `SKILL` 廣播自己執行。
+>
+> **2026-12-04 起後端地址不再寫死**：現場不給固定 IP，WSL 每天漂（`.132`→`.173`→`.190`）。
+> `agent_server.py` 在 UDP 8004 應答 `XIAOPANG-DISCOVER`，App 在啟動 / 請求失敗 / 每分鐘巡檢時
+> 自動重找（廣播 → 掃網段兩級兜底），形象包 URL 也按請求 Host 重寫。
+> 詳見 [`backend/README.md`](backend/README.md#地址不固定udp-8004-自动发现)。
 
 ---
 
@@ -57,13 +64,12 @@ Bot2/
 
 | 端口 | 服务 | 主机 | 代码 |
 |---|---|---|---|
-| 8000 | 语音 ASR + TTS（OpenAI 兼容） | WSL .132 | [`backend/voice/server.py`](backend/voice/server.py) |
-| 8001 | 联网搜索 | Mac .88 | [`backend/search/search_server.py`](backend/search/search_server.py) |
-| 8002 | Agent 大脑（DeepSeek 工具循环） | WSL .132 | [`backend/agent/agent_server.py`](backend/agent/agent_server.py) |
-| 8003 | 技能桥（HTTP → adb → SKILL 广播） | Mac .88 | [`backend/agent/skill_bridge.py`](backend/agent/skill_bridge.py) |
-| 8004 | UDP 机器人发现 | Mac .88 | 同上 |
-| 8010 | 形象 / 背景包下发 | WSL .132 | [`backend/avatar/asset_server.py`](backend/avatar/asset_server.py) |
-| 9880 | GPT-SoVITS `dania` 克隆音色 | WSL .132 | [`backend/voice/gptsovits/`](backend/voice/gptsovits/) |
+| 8000 | 语音 ASR + TTS（OpenAI 兼容） | WSL（IP 漂） | [`backend/voice/server.py`](backend/voice/server.py) |
+| 8001 | 联网搜索（只绑 127.0.0.1） | WSL（IP 漂） | [`backend/search/search_server.py`](backend/search/search_server.py) |
+| 8002 | Agent 大脑（DeepSeek 工具循环） | WSL（IP 漂） | [`backend/agent/agent_server.py`](backend/agent/agent_server.py) |
+| 8004/udp | 内网自动发现（应答 `XIAOPANG-DISCOVER`） | WSL（IP 漂） | 同上 `discovery_loop()` |
+| 8010 | 形象 / 背景包下发 | WSL（IP 漂） | [`backend/avatar/asset_server.py`](backend/avatar/asset_server.py) |
+| 9880 | GPT-SoVITS `dania` 克隆音色 | WSL（IP 漂） | [`backend/voice/gptsovits/`](backend/voice/gptsovits/) |
 | 31337 | root shell（提权链产物） | 机器人 | [`rootkit/exploit/`](rootkit/exploit/) |
 | 5555 | adb（所有脚本的底座） | 机器人 | — |
 
@@ -73,32 +79,31 @@ Bot2/
 
 | 角色 | 地址 | 备注 |
 |---|---|---|
-| 机器人 adb | `192.168.22.197:5555` | 历史地址见过 `.148` / `.166` / `.50`，以现场为准 |
-| Mac（搜索 + 技能桥） | `192.168.22.88` | 机器人靠这个地址找 Mac |
-| WSL（大脑 + 语音 + 形象） | `192.168.22.132` | `CIALLO0721`，16 核 / 15 GB / RTX 5050 8 GB |
-| WSL SSH | `ssh -p 12333 poyen@frp-toe.com` | frp 反向隧道 |
+| 机器人 adb | `192.168.22.203:5555` | 历史地址见过 `.148` / `.166` / `.50` / `.197` / `.232`，以现场为准 |
+| WSL（大脑 + 语音 + 搜索 + 形象） | `192.168.22.x`，**每天漂** | `CIALLO0721`，16 核 / 15 GB / RTX 5050 8 GB；**不要写死**，机器人靠 UDP 8004 自动发现 |
+| WSL SSH | `ssh -p 12333 poyen@frp-toe.com`（外网）/ `ssh poyen@192.168.22.x`（内网，防火墙已放行） | frp 反向隧道 + 局域网直连 |
+
+> Mac 只用来编译/装机，不在运行时链路里。
 
 ---
 
 ## 5. 快速开始
 
 ```bash
-# 1) 后端（WSL）：填 key 后部署 → 起大脑、语音、形象
+# 1) 后端（WSL）：填 key 后部署 → systemd 拉起 agent/voice/search/avatar
 cd backend/agent
 cp config.example.json config.json     # 填 deepseek_key
 ./deploy_agent.sh
 
-# 2) 技能桥（Mac）：adb 通道
-./start_bridge.sh
-
-# 3) App（Mac）：编译 + 装机
+# 2) App（Mac）：编译 + 装机
 cd ../../app-ai-chat
 ./build.sh
 adb -s 192.168.22.197:5555 install -r deepseekai.apk
 
-# 4) 让机器人指向后端（免点屏幕）
-adb -s 192.168.22.197:5555 shell "am broadcast -f 0x20 -a com.dsh.ai.DEBUG_CONFIG \
-  --es agent http://192.168.22.132:8002/agent/chat"
+# 3) 让机器人指向后端 —— 通常不需要：App 会在启动/连不上时自己广播发现
+#    只有要强制指定某个地址时才用这条
+adb -s 192.168.22.203:5555 shell "am broadcast -f 0x20 -a com.dsh.ai.DEBUG_CONFIG \
+  --es agent http://192.168.22.190:8002/agent/chat"
 ```
 
 验证：

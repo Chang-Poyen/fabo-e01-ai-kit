@@ -3,9 +3,8 @@
   "model": "deepseek-chat",
   "deepseek_url": "https://api.deepseek.com/chat/completions",
   "deepseek_key": "sk-你的key",
-  "skill_bridge": "http://192.168.22.88:8003/skill",
-  "probe_bridge": "http://192.168.22.88:8003/probe",
-  "search_url": "http://192.168.22.88:8001/v1/search",
+  "search_url": "http://127.0.0.1:8001/v1/search",
   "avatar_index": "http://127.0.0.1:8010/avatars/index.json",
+  "weather_key": "",
   "walk_ms_cap": 12000
 }

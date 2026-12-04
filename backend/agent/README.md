@@ -4,29 +4,29 @@
 連上就走 Agent（記憶/檔案/技能/聯網），連不上或沒配置就退回原本的本地對話。
 
 ```
-┌─────────────── 機器人 (192.168.22.197) ───────────────┐
+┌─────────────── 機器人 (192.168.22.x) ─────────────────┐
 │ com.dsh.ai  App                                        │
 │   ├ 語音/文字對話（原有 UI 保留）                        │
 │   ├ [後端] 按鈕 → 連接/斷開 Agent                       │
+│   ├ UDP 8004 廣播發現後端位址（IP 每天漂）               │
 │   └ 技能執行器：串口 /dev/ttyS1 + SKILL 廣播            │
 └───────────────┬───────────────────────────────────────┘
-                │ POST /agent/chat   (http://192.168.22.132:8002)
+                │ POST /agent/chat（位址由發現得到，不寫死）
                 ▼
-┌───────── Mac (adb 技能通道) ─────────┐
-│ ssh -L 0.0.0.0:8002 → WSL:8002      │   ← start_bridge.sh 起
-│ skill_bridge.py :8003 → adb → 機器人 │
-└─────────┬───────────────────────────┘
-          ▼
 ┌───────── WSL (CIALLO0721, RTX 5050) ─────────┐
 │ ~/agent/agent_server.py :8002                │
-│   ├ DeepSeek 工具循環（9 個 tool）            │
+│   ├ DeepSeek 工具循環（11 個 tool）           │
 │   ├ 記憶：messages（對話）/ profile（檔案）    │
 │   ├ 動作日誌：events                          │
-│   ├ 技能 → Mac:8003 → adb → 機器人           │
-│   ├ 聯網 → Mac:8001 search                    │
+│   ├ 動作 → 隨響應回給 App，由 App 本地落地     │
+│   ├ 聯網 → 本機 :8001 search                  │
+│   ├ UDP 8004 應答發現                         │
 │   └ GET /agent/profile、GET /health           │
 └──────────────────────────────────────────────┘
 ```
+
+> 動作**不經過任何 Mac / adb 橋**：agent 只把動作 JSON 塞進 `actions[]`，App 收到就用
+> 串口（`/dev/ttyS1`）或本地 `SKILL` 廣播執行。所以 WSL 掛了不影響動作，Mac 完全不參與。
 
 ## 工具（function calling）
 
@@ -39,11 +39,56 @@
 | `robot_dock` | 回充電樁（紅外引導） |
 | `robot_undock` | 離開充電樁（停充電解鎖 + 退出樁面） |
 | `robot_shutdown` | 晚安：回充電樁 → 充上電 → 關機（說「晚安/關機/睡了」觸發） |
-| `robot_probe` | 讀 105 項狀態 |
-| `web_search` | 聯網搜索（走 Mac:8001） |
+| `robot_face` | 切表情（neutral/happy/sad/angry/…） |
+| `get_time` | 當前時間/日期/星期。優先信 App 上報的設備時間，**時鐘沒對時（差 >1 天）就退回後端時間** |
+| `get_battery` | 電量 / 是否充電 / 電池溫度（App 上報） |
+| `get_location` | 位置：設備經緯度 → 設備城市 → 公網 IP → 默認城市 |
+| `get_weather` | 天氣（現在 + 今天 + 明天）。**固定數據源，不走搜索**；沒給城市就自動定位 |
+| `web_search` | 聯網搜索（新聞/價格/賽事；天氣和設備狀態不許用它） |
 | `remember` / `recall` | 記住用戶信息 / 查檔案與最近動作 |
 
 模型被要求**先調工具再回話**（不是只在文字裡說「我做了」），所以動作一定真的下發。
+`robot_probe`（讀 105 項狀態）已隨 adb 橋一起刪掉 —— 狀態採集在 App 本地
+（`am broadcast -a com.dsh.ai.PROBE`），後端沒有回讀通道。
+
+## 設備狀態上報（App → 後端）
+
+App 每次 `POST /agent/chat` 都多帶一個 `device` 欄位，agent 存最近一份給上面四個工具用：
+
+```json
+{"time": "1970-01-02 10:54:35", "epoch": 96875, "tz": "Asia/Shanghai", "uptime_s": 9281,
+ "battery": 100, "battery_src": "mcu", "battery_mv": 28203, "battery_state": 3,
+ "battery_raw": 153, "battery_temp": 30, "charging": true, "city": "上海"}
+```
+
+- 時間：`SimpleDateFormat` + 時區；**這台機器人沒對時（開機是 1970）**，agent 會比對 epoch，
+  差超過一天就改用後端時間並在結果裡註明，用戶問「幾點」不會被 1970 帶偏。
+- 電量：**取 MCU 的值**（`getBatteryLevel/Voltage/State`）。Android 的
+  `/sys/class/power_supply/battery/` 是空殼（`present=0`、`voltage_now=0`、`capacity` 恆 100），
+  只做兜底，`battery_src` 會標 `sysfs-stub`。
+  `get_battery` 會一併返回電壓和充電狀態；若出現「100% + 正常充電 + 電壓 < 28.8V」，
+  會附一句 `note` 提醒百分比偏樂觀、以電壓為準（8 串磷酸鐵鋰充滿約 29.2V）。
+- 位置：`LocationManager` 只有 `passive`/`fused`，拿不到 fix，所以基本走「城市 → 公網 IP」。
+  城市在 App 設置裡填（也可以 `adb broadcast ... --es city 上海`）。
+
+## 天氣數據源
+
+`weather.py`，按順序降級：
+
+| 順序 | 源 | 條件 | 說明 |
+|---|---|---|---|
+| 1 | 和風天氣 QWeather | `config.json` 裡有 `weather_key` | 國內最穩、全中文、帶 3/7 天預報 |
+| 2 | Open-Meteo | 默認，免 key | WMO code 自己翻中文，按經緯度查 |
+| 3 | wttr.in | 兜底 | `?format=j1` |
+
+定位順序：**設備經緯度 → 設備城市（地理編碼）→ 公網 IP（ip-api，緩存 30 分鐘）→ 默認城市**。
+中國天氣網（weather.com.cn）的公開 JSON 從這個網絡全是 403/404，所以沒有拿它做主源；
+要官網數據就申請和風 key 填進 `weather_key`，代碼會自動切換。
+
+```sh
+cd backend/agent && python3 weather.py            # 自動定位，打印一句話
+python3 weather.py 上海 --json                     # 指定城市，看結構
+```
 
 ## 界面由後端下發
 
@@ -161,21 +206,25 @@ curl -X POST http://127.0.0.1:8002/agent/chat -H 'Content-Type: application/json
 cd backend/agent
 cp config.example.json config.json     # 填 deepseek_key
 ./deploy_agent.sh                      # scp 到 WSL 並重啟（健康檢查）
-./start_bridge.sh                      # Mac：adb 技能通道 :8003（隧道已去掉）
 ```
 
 WSL 端（已部署）：`~/agent/agent_server.py`，`nohup python3 agent_server.py`，日誌 `~/agent/agent.log`。
+**不需要再起任何 Mac 側服務** —— 動作由 App 本地執行，聯網搜索也在 WSL 本機。
 
-機器人端：長按標題 → 設置 → 填 `Agent 后端地址`：
-`http://192.168.22.132:8002/agent/chat`（或直接用 adb 廣播配置，見下）。
+機器人端：不用填地址 —— App 啟動/連不上時會 UDP 8004 廣播自己找（見
+[`../README.md`](../README.md#地址不固定udp-8004-自动发现)）。要手動指定才用：
+`http://192.168.22.x:8002/agent/chat`（或 adb 廣播，見下）。
 
 ## 接口
 
 ```sh
-# 對話（動作會由後端執行）
+# 對話：動作打在 actions[].json 裡，由 App 自己執行（後端不碰機器人）
 curl -X POST http://127.0.0.1:8002/agent/chat -H 'Content-Type: application/json' \
-  -d '{"session":"robot1","text":"向前走一小步"}'
-# → {"reply":"好嘞，我往前挪了一小步～","actions":[{"skill":"robot_walk","ok":true}],"elapsed_ms":3707}
+  -d '{"session":"robot1","text":"向前走半米"}'
+# → {"reply":"好嘞，前进半米，到了～",
+#    "actions":[{"skill":"robot_face","args":{"mood":"happy"},"ok":true},
+#               {"skill":"robot_walk","args":{"dir":"forward","distance_m":0.5},"ok":true,
+#                "json":{"move":{"dir":"forward","speed":150,"dist":500,"ms":3333}}}]}
 
 # 檔案 / 記憶
 curl 'http://127.0.0.1:8002/agent/profile?session=robot1'
@@ -185,9 +234,12 @@ curl http://127.0.0.1:8002/health
 
 ## 機器人端配置（免點屏幕）
 
+通常不用配：App 啟動時自己發現（見 [`../README.md`](../README.md#地址不固定udp-8004-自动发现)）。
+要強制指定才用廣播：
+
 ```sh
-adb -s 192.168.22.197:5555 shell "am broadcast -f 0x20 -a com.dsh.ai.DEBUG_CONFIG \
-  --es agent http://192.168.22.132:8002/agent/chat"
+adb -s 192.168.22.203:5555 shell "am broadcast -f 0x20 -a com.dsh.ai.DEBUG_CONFIG \
+  --es agent http://192.168.22.x:8002/agent/chat"
 ```
 
 之後屏幕上就會出現「已连接后端 ✓」，App 的「后端」按鈕變綠；再點一次斷開、回到本地模式。
@@ -211,9 +263,10 @@ Bridge: POST /skill 200
 
 ## 注意
 
-- **2026-12-02 起機器人在內網直連 WSL**（`http://192.168.22.132:8002/agent/chat`，形象包 :8010），
-  Mac 上的 8002 / 8010 隧道已去掉，`./start_bridge.sh` 只剩 adb 技能通道（:8003）；
+- **機器人在內網直連 WSL**（`:8002` agent / `:8000` 語音 / `:8010` 形象 / `:8001` 搜索），
+  **Mac 不參與任何一環**：既沒有 8002/8010 隧道，也沒有 adb 技能橋（`skill_bridge.py` 已刪）。
   WSL 重啟後跑 `./deploy_agent.sh`，形象包 / 背景包見 `../avatar/README.md`。
-- 機器人靠 `192.168.22.88` 找 Mac；Mac 的 IP 變了就改 App 設置裡的后端地址。
-- Agent 回覆是純文字（技能已由後端執行），App 不會重複執行動作；本地模式仍保留原來的「回覆附 JSON」機制，兩套並存。
+- WSL 的 IP 每天漂，App 靠 UDP 8004 自動發現；**不要在 App 或文檔裡寫死地址**。
+- Agent 回覆帶 `actions[]`，每條都有 `json`，App 收到就用本地串口/SKILL 執行；
+  agent 只負責決策和記帳，不碰機器人。
 - WSL 上沒有 fastapi/uvicorn 的默認環境，所以 agent 用**純標準庫**寫，零依賴。
