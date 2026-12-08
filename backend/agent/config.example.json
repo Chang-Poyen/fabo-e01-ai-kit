@@ -6,5 +6,7 @@
   "search_url": "http://127.0.0.1:8001/v1/search",
   "avatar_index": "http://127.0.0.1:8010/avatars/index.json",
   "weather_key": "",
-  "walk_ms_cap": 12000
+  "walk_ms_cap": 12000,
+  "avatar_id": "nailong",
+  "bg_id": ""
 }

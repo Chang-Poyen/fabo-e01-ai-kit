@@ -93,9 +93,9 @@
 > 还没动的一处：`2` 在原厂是**急停**，现在仍然当"按下说话"。要不要把它改成真·急停
 > （停录音 + 停动作 + 回待机）？改了以后"按头说话"这条就没了，得点台词框说话。
 
-## 语音唤醒「小胖小胖」（1.3-wake 新增，2026-12-02）
+## 语音唤醒「小胖」（1.3-wake 新增，1.3.16 起默认「小胖」）
 
-不用拍头、不用点屏幕，直接说 **「小胖小胖」**（或一句说完「小胖小胖，往前走」）就能对话。
+不用拍头、不用点屏幕，直接说 **「小胖」**（或一句说完「小胖，往前走」）就能对话。
 
 ```
 AudioRecord 16k/mono 常开 → 能量 VAD 切句 → whisper 转写（复用现有 ASR 地址）
@@ -103,9 +103,13 @@ AudioRecord 16k/mono 常开 → 能量 VAD 切句 → whisper 转写（复用现
 ```
 
 - **不依赖厂商语音服务**，复用 App 已配置的 ASR（现在指向 `http://192.168.22.132:8000`）。
-- 唤醒词只是「文本里包含」：`小胖小胖` / `小胖，小胖。` / `小胖小胖！` 都算；
-  前缀最多 4 个字（「嘿小胖小胖」也认），后面跟的话直接当命令。
+- 唤醒词只是「文本里包含」：`小胖` / `小胖，` / `小胖！` 都算，前缀最多 4 个字（「嘿小胖」也认），
+  后面跟的话直接当命令。2 个字比较短，环境里有人喊「小胖」也会触发；嫌太灵就把唤醒词改长。
 - **自己说话时不听**：TTS 播放（`muted`）、思考中、PTT 录音、App 不在前台 → 自动让出麦克风，播完 600 ms 后恢复。
+- **命中唤醒词会真的说「我在」**（1.3.14）：启动 / 换后端 / 改音色时后台把「我在」合成好，
+  存到 `cache/wake_reply.mp3`（签名 `ttsUrl|voice|我在` 变了才重拉），唤醒时直接播本地文件，零网络延迟。
+  播放期间自动让出麦克风，播完调 `wake.listenCommand()` 直接进入「听命令」状态——不用再喊一遍唤醒词。
+  只喊唤醒词（不带后半句命令）才会应声；「小胖，往前走」这种一句说完的直接执行，不额外播「我在」。
 - **和拍头说话不冲突**：拍头（键 2）开始 PTT 前会先关唤醒的 AudioRecord，PTT 结束后自动恢复。
 - 设置里可以关掉，也可以改唤醒词（长按标题 → 设置 → 「语音唤醒」+ 输入框）。
 - 参数（`WakeWord.java`）：句尾静音 600 ms、唤醒句最长 3 s、命令句尾静音 1000 ms、
@@ -116,7 +120,7 @@ AudioRecord 16k/mono 常开 → 能量 VAD 切句 → whisper 转写（复用现
 
 ```sh
 D=192.168.22.166:5555
-# 模拟「小胖小胖 + 你好」一句话（走完整对话）
+# 模拟「小胖 + 你好」一句话（走完整对话）
 adb -s $D shell "am broadcast -f 0x20 -a com.dsh.ai.WAKE --es say '你好'"
 # 把一段 wav 当唤醒句喂进识别（不占麦克风）
 adb -s $D shell "am broadcast -f 0x20 -a com.dsh.ai.WAKE --es file /sdcard/wake16.wav"
@@ -130,11 +134,11 @@ adb -s $D shell "grep 'WAKE' /sdcard/ai.log | tail -20"
 实测日志（`/sdcard/ai.log`）：
 
 ```
-WAKE on phrase='小胖小胖' asr=http://192.168.22.132:8000/v1/audio/transcriptions
+WAKE on phrase='小胖' asr=http://192.168.22.132:8000/v1/audio/transcriptions
 WAKE mic open
 WAKE onset rms=617 noise=236
 WAKE seg 1280ms gen=1
-WAKE hear 1280ms '小胖小胖' gen=1 HIT tail=''      ← 从开口到判定约 1.9 s
+WAKE hear 1280ms '小胖' gen=1 HIT tail=''      ← 从开口到判定约 1.9 s
 WAKE trigger tail=''
 WAKE cmd seg 3140ms
 WAKE cmd bytes=35200

@@ -619,10 +619,22 @@ public final class RobotMove {
 
     /** 系統關機廣播（原廠 ControlManager.shutDown() 就是發這個）。 */
     public boolean powerOff(android.content.Context ctx) {
+        // 优先走厂商 SDK 的硬关机：ControlManager.shutDownPower(delayMs) 会下发底层关机任务
+        // （ACTION_REQUEST_SHUTDOWN 那个广播在这台机器上没有接收者，发出去没反应）
+        try {
+            if (mgr != null && rmClass != null) {
+                Object cm = rmClass.getMethod("getControlInstance").invoke(mgr);
+                cm.getClass().getMethod("shutDownPower", long.class).invoke(cm, 1200L);
+                log0("powerOff: SDK shutDownPower(1200ms) sent");
+                return true;
+            }
+        } catch (Throwable t) {
+            log0("powerOff sdk fail: " + t);
+        }
         try {
             ctx.sendBroadcast(new android.content.Intent(
                     "android.robot.action.ACTION_REQUEST_SHUTDOWN"));
-            log0("powerOff: broadcast sent");
+            log0("powerOff: broadcast fallback sent");
             return true;
         } catch (Throwable t) {
             log0("powerOff fail: " + t);

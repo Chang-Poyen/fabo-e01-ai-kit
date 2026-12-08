@@ -43,3 +43,24 @@ aligned.apk
 .DS_Store
 *.log
 *.pid
+
+# vision 运行时（模型/venv/库/测试图只在 WSL，不入库）
+backend/vision/models/*.onnx
+backend/vision/venv/
+backend/vision/faces.db
+backend/vision/test/
+
+# v4lsync 二进制产物（源码保留）
+robot/v4lsync/v4lsync
+robot/v4lsync/v4lsync_dyn
+
+# stereo 构建/运行时产物（源码与标定板 PDF 入库）
+stereo/capture/cap_pairs
+stereo/venv/
+stereo/pairs/
+stereo/*.yaml
+
+# stereo/rt 构建产物
+stereo/rt/stereo_stream
+stereo/rt/v4lfmt
+stereo/rt/__pycache__/

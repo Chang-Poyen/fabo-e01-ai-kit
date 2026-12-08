@@ -14,6 +14,7 @@ Bot2/
 ├── app-ai-chat/     com.dsh.ai —— 机器人上那个 AI 对话 App（视觉小说 UI）
 ├── backend/         机房侧 4 个服务：agent(8002) / voice(8000) / search(8001) / avatar(8010)
 ├── robot/           本体能力：外骨骼清单、串口帧工具、自然语言导航、相机探针
+├── stereo/          双目视觉项目（标定采集 + 标定/深度误差，独立于 AI App）
 ├── rootkit/         提权链（Dirty COW）+ 固件补丁 + DB 修复
 ├── docs/            跨领域规划与评估
 └── archive/         固件与派生大文件 —— **git 忽略，只留本地**
@@ -24,6 +25,7 @@ Bot2/
 | `app-ai-chat/` | 机器人屏幕长什么样、怎么听怎么说 | [`app-ai-chat/README.md`](app-ai-chat/README.md) |
 | `backend/` | 大脑、耳朵嘴巴、联网、形象包从哪来 | [`backend/README.md`](backend/README.md) |
 | `robot/` | 怎么让它真的动起来 | [`robot/README.md`](robot/README.md) |
+| `stereo/` | 双目标定、深度误差、纯视觉底子 | [`stereo/README.md`](stereo/README.md) |
 | `rootkit/` | 怎么拿到 root、怎么去掉厂商校验 | [`rootkit/README.md`](rootkit/README.md) |
 | `archive/` | 固件原包、逆向产物、旧截图 | [`archive/MANIFEST.md`](archive/MANIFEST.md) |
 

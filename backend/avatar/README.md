@@ -265,3 +265,47 @@ WSL 目录：
   按 `ui.motion` 触发，比如回充时播「挥手」。
 - **换装**：模型有 44 个表情，其中墨镜、圆眼镜、头箍、猫猫贴纸这些可以做成
   `ui.accessory`，和表情正交叠加（烘焙时把两组参数一起 blend 即可）。
+
+## 奶蛙形象包（naiwa，2026-12-08）
+
+素材来自 [Nailong-Studio/NaiWa-Wallpaper](https://github.com/Nailong-Studio/NaiWa-Wallpaper)（406 个二创素材，
+**每个文件都标了 license**：MIT / CC BY 4.0）。挑了 8 张 emote PNG 做成形象包：
+
+| face | 素材 |
+|---|---|
+| neutral | 奶蛙-悠闲站立.png |
+| happy | 奶蛙-立绘-站立.png |
+| sad | 奶蛙-委屈低落.png |
+| angry | 奶蛙-气鼓鼓.png（白底抠图） |
+| surprised | 奶蛙-疑惑.png（白底抠图） |
+| thinking | 奶蛙-托腮.png（白底抠图） |
+| love | 奶蛙-吐舌比心.png |
+| sleepy | 奶蛙-打哈欠.png |
+
+生成：`python3 bake/gen_avatar.py packs/naiwa/1.0.0 --id naiwa --ver 1.0.0 --name 奶蛙 --src <八张图目录>`
+（`gen_avatar.py` 自带的自定义图模式：等比缩放、贴底居中、透明画布；没给 `.closed.png` 就不眨眼）。
+agent 侧用 `avatar_id: "naiwa"` 指定；换回其它包改这一项即可（当前默认 `nailong`）。
+
+> 素材 MIT/CC BY 4.0 可再用，**奶蛙角色本身的权利仍属原方**：自用可以，别商用。
+
+## 奶龙形象包 2.0.0（waifu2x 放大版，2026-12-08）
+
+素材：[zhangkk833-byte/dsh-nailong-pet](https://github.com/zhangkk833-byte/dsh-nailong-pet) 的精灵帧
+（README 注明取自 CC BY 4.0 图集，126~161×198 的小图）。用 waifu2x（art CUnet，ONNX）做 **2×2 = 4×**
+放大到 ~500×792，预乘 alpha 避免透明边发黑，再按 8 表情装包。
+
+| face | 帧 |
+|---|---|
+| neutral | r00_c00（站姿） |
+| happy | r04_c01（大笑） |
+| sad | r05_c00（打哈欠/低落） |
+| angry | r08_c03（斜眼） |
+| surprised | r05_c01（张嘴） |
+| thinking | r08_c00（手抵下巴） |
+| love | r08_c01（脸红比心） |
+| sleepy | r05_c03（躺平） |
+
+放大模型：`Library-Mutsumi/waifu2x_onnx` 的 `cunet/art/noise0_scale2x.onnx`（4.9MB，CPU 推理）。
+注意它的输出是 `2*输入 - 72`：四周补 36 再裁回，否则会得到“放大的局部”。
+
+> 精灵图没有闭眼帧，所以这一版不眨眼；要眨眼就补 `<face>.closed.png` 重烘。

@@ -410,7 +410,7 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {
             "query": {"type": "string"}}, "required": ["query"]}}},
     {"type": "function", "function": {
-        "name": "robot_shutdown", "description": "晚安/关机：机器人先自己回充电桩，充上电后关机（约 40~90 秒）",
+        "name": "robot_shutdown", "description": "晚安/关机：直接关机，不用先回充电桩；先回一句 10 字以内的告别再说",
         "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {
         "name": "robot_undock", "description": "让机器人离开充电桩（先停充电，再往前开出桩面，约 5 秒）",
@@ -465,7 +465,7 @@ def system_prompt(session):
         "回答要简洁、口语化、适合语音播报，一般在 40 字以内。\n"
         f"【用户档案】{prof_txt}\n"
         "【能力】你能控制轮子走动、头部转动/点头/摇头、翅膀挥动、灯带、自己回充电桩、离开充电桩、"
-        "以及在用户说晚安/睡觉时执行「回桩充电后关机」；"
+        "以及在用户说晚安/睡觉/关机时直接关机（不用先回桩，先道别一句）；"
         "能联网搜索实时信息；能记住用户信息。\n"
         "【规则】\n"
         "1) 用户要求做动作时，必须真的调用对应工具（robot_walk/robot_head/robot_wing/robot_led/robot_dock/robot_undock/robot_shutdown），"
@@ -638,9 +638,13 @@ def avatar_pack(kind="avatar"):
         packs = data.get("packs") or []
         if kind == "background":
             packs = [p for p in packs if p.get("kind") == "background"]
+            prefer = CFG.get("bg_id") or ""
         else:
             packs = [p for p in packs if p.get("kind", "avatar") != "background"]
-        pack = packs[0] if packs else None
+            prefer = CFG.get("avatar_id") or ""
+        # 指定了 id 就用它，否则用清单里第一个（asset_server 已按 id 排序）
+        pack = (next((p for p in packs if p.get("id") == prefer), None) if prefer else None) \
+            or (packs[0] if packs else None)
     except Exception as e:
         sys.stderr.write("asset index fail: %s\n" % e)
     _avatar_cache[kind] = (now, pack)
