@@ -14,7 +14,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 
 /**
- * 本地唤醒词监听：「小胖小胖」。
+ * 本地唤醒词监听：默认「小胖小胖」（可在设置里改）。
  *
  * 链路：AudioRecord 16k/mono/PCM16 持续录音 → 能量 VAD 切句 →
  *       复用 App 已有的 whisper 兼容 ASR（{@link Transcriber}）→
@@ -67,6 +67,7 @@ public final class WakeWord {
     private volatile boolean running = false;
     private volatile long pausedUntil = 0;
     private volatile long resumeAt = 0;
+    private volatile boolean listenCmd = false;   // 播完「我在」后，直接收下一句命令
 
     private Thread thread;
     private AudioRecord rec;
@@ -134,6 +135,13 @@ public final class WakeWord {
         resumeAt = System.currentTimeMillis() + 600;   // 刚放完音，留点余音
     }
 
+    /** 播完唤醒应答后调用：下一句直接当命令收，不用再说一遍唤醒词。 */
+    public void listenCommand() {
+        listenCmd = true;
+        pausedUntil = 0;
+        resumeAt = System.currentTimeMillis() + 250;   // 只留一点喇叭余音
+    }
+
     private boolean paused() { return System.currentTimeMillis() < pausedUntil; }
 
     public boolean isRunning() { return running && !paused(); }
@@ -156,6 +164,14 @@ public final class WakeWord {
                     state = IDLE;
                     sleep(60);
                     continue;
+                }
+                if (listenCmd) {
+                    listenCmd = false;
+                    if (state == IDLE) {
+                        log0("WAKE listen cmd");
+                        beginCmdSeg();          // 直接开始收命令
+                        wakeHitGen = gen;
+                    }
                 }
                 if (state == WAIT && System.currentTimeMillis() > waitUntil) {
                     log0("WAKE verdict timeout gen=" + gen);

@@ -27,6 +27,8 @@ import android.os.Looper;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
@@ -126,6 +128,9 @@ public class MainActivity extends Activity {
     private LinearLayout menuPanel;
     /** 底部台词框：说话人 + 当前这一句 */
     private LinearLayout subtitlePanel;
+    private SurfaceView presenceSurface;
+    private PresenceWatcher presence;
+    private volatile boolean greeting = false;
     private TextView speaker;
     private boolean subtitleIsUser = false;
     /** 云端下发的背景（可爱科技风）；没有就纯黑 */
@@ -142,7 +147,7 @@ public class MainActivity extends Activity {
     private String apiKey = "";
     private String asrUrl = "http://192.168.22.88:8000/v1/audio/transcriptions";
     private String ttsUrl = "http://192.168.22.88:8000/v1/audio/speech";
-    private String ttsVoice = "dania";
+    private String ttsVoice = "nailong";   // 默认奶龙音色（1.3.15）
     /** 聯網搜索服務位址（內網，純 HTTP） */
     private String searchUrl = WebSearch.DEFAULT_ENDPOINT;
     /** 聯網模式：auto 自動判斷 / on 每句都搜 / off 關閉 */
@@ -169,6 +174,10 @@ public class MainActivity extends Activity {
 
 
     private volatile boolean muted = false;
+    /** 唤醒应答「我在」的预缓存音频：启动/换后端时后台拉好，命中唤醒词直接播。 */
+    private volatile File wakeAudio = null;
+    private static final String WAKE_TEXT = "我在";
+    private final Object wakeLock = new Object();
     private volatile boolean thinking = false;
     /** 头键上升沿：摸到/按下头只触发一次摸头动画 */
     private boolean lastDown = false;
@@ -364,15 +373,27 @@ public class MainActivity extends Activity {
         apiKey = sp.getString("key", "");
         asrUrl = sp.getString("asr", asrUrl);
         ttsUrl = sp.getString("tts", ttsUrl);
-        ttsVoice = sp.getString("voice", ttsVoice);
+        // 1.3.15：默认音色改成 nailong；老版本存的是 "dania"（旧克隆音默认值）也一并迁移，
+        // 用户明确选过别的（auto/zf_xxx/dania.clone…）就不动。
+        String v = sp.getString("voice", "");
+        if (v == null || v.trim().length() == 0 || "dania".equalsIgnoreCase(v.trim())) {
+            v = "nailong";
+            sp.edit().putString("voice", v).commit();
+        }
+        ttsVoice = v;
         searchUrl = sp.getString("search", searchUrl);
         searchMode = sp.getString("web", searchMode);
         agentUrl = sp.getString("agent", agentUrl);
         city = sp.getString("city", "");
         agentOn = sp.getBoolean("agentOn", false) && agentUrl.length() > 0;
         wakeOn = sp.getBoolean("wakeOn", true);
-        String wp = sp.getString("wakeWord", "小胖小胖");
-        wakePhrase = (wp == null || wp.trim().length() == 0) ? "小胖小胖" : wp.trim();
+        // 1.3.19：唤醒词改回「小胖小胖」；老版本存的「小胖」自动迁移
+        String wp = sp.getString("wakeWord", "");
+        if (wp == null || wp.trim().length() == 0 || "小胖".equals(wp.trim())) {
+            wp = "小胖小胖";
+            sp.edit().putString("wakeWord", wp).commit();
+        }
+        wakePhrase = wp.trim();
     }
 
     private void showSettings() {
@@ -399,7 +420,7 @@ public class MainActivity extends Activity {
         box.addView(eTts);
 
         final EditText eVoice = new EditText(this);
-        eVoice.setHint("发音人，如 zf_xiaoxiao");
+        eVoice.setHint("音色：nailong（奶龙）/ auto / zf_xiaoxiao / dania.clone");
         eVoice.setText(ttsVoice);
         eVoice.setSingleLine(true);
         box.addView(eVoice);
@@ -670,6 +691,14 @@ public class MainActivity extends Activity {
         frameRoot.addView(subtitlePanel, spLp);
 
         setContentView(frameRoot);
+        // 有人来了就打招呼：Camera1 需要 surface 才会回调，用 8x8 的小窗
+        presenceSurface = new SurfaceView(this);
+        frameRoot.addView(presenceSurface, new FrameLayout.LayoutParams(dp(8), dp(8)));
+        presenceSurface.getHolder().addCallback(new SurfaceHolder.Callback() {
+            public void surfaceCreated(SurfaceHolder holder) { startPresence(); }
+            public void surfaceChanged(SurfaceHolder holder, int f, int w, int hh) { }
+            public void surfaceDestroyed(SurfaceHolder holder) { stopPresence(); }
+        });
         updateWebBtn();
         updateBackendBtn();
         setSpeaker(NAME_AI, false);
@@ -1066,6 +1095,7 @@ public class MainActivity extends Activity {
             agentUrl = "http://" + host + ":8002/agent/chat";
             asrUrl = "http://" + host + ":8000/v1/audio/transcriptions";
             ttsUrl = "http://" + host + ":8000/v1/audio/speech";
+            if (presence != null) presence.setUrl(presenceUrl());
             getSharedPreferences("cfg", 0).edit()
                     .putString("host", host)
                     .putString("agent", agentUrl)
@@ -1077,6 +1107,7 @@ public class MainActivity extends Activity {
                 getSharedPreferences("cfg", 0).edit().putString("search", searchUrl).commit();
             }
             log("DISCOVER applied host=" + host + " agent=" + agentUrl);
+            prefetchWakeVoice();
         } catch (Throwable t) {
             log("DISCOVER apply fail " + t);
         }
@@ -1517,10 +1548,11 @@ public class MainActivity extends Activity {
                     public void onLog(String s) { MainActivity.this.log(s); }
                 });
         wake.start();
+        prefetchWakeVoice();
         log("WAKE on phrase='" + wakePhrase + "' asr=" + asrUrl);
     }
 
-    /** 命中喚醒詞：先應一聲（只上屏不出聲，避免自己吵到自己）。 */
+    /** 命中喚醒詞：先應一聲「我在」（播预缓存音频，播完自动听命令）。 */
     private void onWake(final String tail) {
         log("WAKE trigger tail='" + tail + "'");
         setStatus("我在");
@@ -1528,15 +1560,104 @@ public class MainActivity extends Activity {
             addBubble("我在", false);
         }});
         if (tail != null && tail.length() > 0) {
-            // 「小胖小胖，往前走」一句說完：直接把後半句當命令
+            // 「小胖，往前走」一句說完：直接把後半句當命令
             ui.post(new Runnable() { public void run() { addBubble(tail, true); }});
             thinking = true;
             net.execute(new Runnable() { public void run() { turnBody(tail); } });
             return;
         }
+        speakWakeReply();
         ui.postDelayed(new Runnable() { public void run() {
             if (!thinking && !pttOn.get() && !muted) setStatus("我在，请说…");
         }}, 700);
+    }
+
+    /* ---------------- 唤醒应答「我在」 ---------------- */
+
+    private static String readSmall(File f) {
+        try {
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            byte[] b = new byte[(int) Math.min(f.length(), 4096)];
+            int n = in.read(b);
+            in.close();
+            return n > 0 ? new String(b, 0, n, "UTF-8").trim() : "";
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private static void writeSmall(File f, String s) {
+        try {
+            java.io.OutputStreamWriter w =
+                    new java.io.OutputStreamWriter(new java.io.FileOutputStream(f), "UTF-8");
+            w.write(s);
+            w.close();
+        } catch (Throwable ignored) { }
+    }
+
+    private String wakeSig() {
+        return ttsUrl + "|" + ttsVoice + "|" + WAKE_TEXT;
+    }
+
+    /** 后台把「我在」合成好存本地，唤醒时零延迟播放。 */
+    private void prefetchWakeVoice() {
+        final String sig = wakeSig();
+        new Thread(new Runnable() { public void run() {
+            synchronized (wakeLock) {
+            try {
+                File meta = new File(getCacheDir(), "wake_reply.sig");
+                File cur = new File(getCacheDir(), "wake_reply.mp3");
+                if (!cur.exists()) cur = new File(getCacheDir(), "wake_reply.wav");
+                if (cur.exists() && cur.length() > 1000 && sig.equals(readSmall(meta))) {
+                    wakeAudio = cur;
+                    log("WAKE voice ready (cached) " + cur.length() + "B");
+                    return;
+                }
+                File f = ttsTo(WAKE_TEXT, "wake_reply");
+                if (f == null || f.length() < 1000) {
+                    log("WAKE voice prefetch empty");
+                    return;
+                }
+                writeSmall(meta, sig);
+                wakeAudio = f;
+                log("WAKE voice cached " + f.length() + "B");
+            } catch (Throwable t) {
+                log("WAKE voice prefetch fail " + t);
+            }
+            }
+        }}, "wake-voice").start();
+    }
+
+    /** 播「我在」，播完把麦克风切回「直接听命令」状态。 */
+    private void speakWakeReply() {
+        muted = true;                       // 播的时候把唤醒麦克风让出来，避免自己听自己
+        new Thread(new Runnable() { public void run() {
+            File f = wakeAudio;
+            if (f == null || !f.exists()) {
+                synchronized (wakeLock) {
+                    try {
+                        f = ttsTo(WAKE_TEXT, "wake_reply");
+                        if (f != null && f.length() > 1000) {
+                            writeSmall(new File(getCacheDir(), "wake_reply.sig"), wakeSig());
+                            wakeAudio = f;
+                        }
+                    } catch (Throwable t) {
+                        log("WAKE voice fetch fail " + t);
+                    }
+                }
+            }
+            if (f != null && f.exists()) {
+                setStatus("说话中…");
+                playSync(f);
+            } else {
+                log("WAKE 无语音可播");
+            }
+            ui.postDelayed(new Runnable() { public void run() {
+                muted = false;
+                setStatus("我在，请说…");
+                if (wake != null) wake.listenCommand();   // 不用再说唤醒词，下一句就是命令
+            }}, 200);
+        }}, "wake-reply").start();
     }
 
     /** 調試用：在機器人上放一段 wav（測「喇叭→麥克風」回授路徑）。 */
@@ -1940,29 +2061,27 @@ public class MainActivity extends Activity {
         log("SEQ motion done in " + (System.currentTimeMillis() - t0) + "ms");
     }
 
-    /** 晚安流程：先回樁，偵測到充電後關機。 */
+    /** 關機：說關就關，不再要求先回充電樁；等告別語音播完再斷電。 */
+    private volatile boolean pendingShutdown = false;
+    private volatile boolean poweredOff = false;
+
     private void shutdownSequence() {
-        log("POWER: start (dock first)");
-        robotMove.connectPile();
-        RobotMove.Cmd dock = new RobotMove.Cmd();
-        dock.kind = "nav";
-        dock.dir = "dock";
-        robotMove.exec(dock);
-        boolean docked = false;
-        for (int i = 1; i <= 40; i++) {
-            try { Thread.sleep(3000); } catch (InterruptedException e) { break; }
-            int st = robotMove.batteryState();
-            int nav = robotMove.navStateInt();
-            log("POWER wait " + (i * 3) + "s state=" + st + " nav=" + nav);
-            if (st == 3) { docked = true; break; }
-            if (i > 12 && nav == 0) break;
-        }
-        if (!docked) {
-            log("POWER: 沒偵測到充電，取消關機（仍停在樁附近）");
-            return;
-        }
-        log("POWER: docked -> shutdown");
-        try { Thread.sleep(3000); } catch (InterruptedException ignored) { }
+        if (pendingShutdown) return;
+        pendingShutdown = true;
+        log("POWER: shutdown queued (no dock)");
+        if (wake != null) wake.stop();          // 關機前先放掉麥克風
+        ui.post(new Runnable() { public void run() { setStatus("晚安…"); }});
+        // 兜底：萬一 TTS 掛了、告別沒播成，15 秒後也照樣關機
+        new Thread(new Runnable() { public void run() {
+            try { Thread.sleep(15000); } catch (InterruptedException ignored) { }
+            doPowerOff("watchdog");
+        }}, "power-watchdog").start();
+    }
+
+    private void doPowerOff(String why) {
+        if (poweredOff) return;
+        poweredOff = true;
+        log("POWER: powerOff (" + why + ")");
         robotMove.powerOff(this);
     }
 
@@ -2044,6 +2163,13 @@ public class MainActivity extends Activity {
         ui.postDelayed(new Runnable() { public void run() {
             muted = false;
             thinking = false;
+            if (pendingShutdown) {
+                setStatus("晚安…");
+                ui.postDelayed(new Runnable() { public void run() {
+                    doPowerOff("after farewell");
+                }}, 1200);
+                return;
+            }
             if (wake != null) wake.resume();
             setStatus(wakeOn ? "待机 · 说「" + wakePhrase + "」" : "待机");
         }}, 500);
@@ -2095,6 +2221,11 @@ public class MainActivity extends Activity {
     }
 
     private File tts(String text) throws Exception {
+        return ttsTo(text, "reply");
+    }
+
+    /** 合成并存到 cacheDir/<base>.mp3|wav；不同 base 互不覆盖（唤醒应答单独一份）。 */
+    private File ttsTo(String text, String base) throws Exception {
         JSONObject b = new JSONObject();
         b.put("model", "kokoro");
         b.put("voice", ttsVoice);
@@ -2121,7 +2252,8 @@ public class MainActivity extends Activity {
         String ct = c.getContentType();
         boolean mp3 = ct != null && ct.contains("mpeg");
         InputStream is = c.getInputStream();
-        File f = new File(getCacheDir(), mp3 ? "reply.mp3" : "reply.wav");
+        File f = new File(getCacheDir(), base + (mp3 ? ".mp3" : ".wav"));
+        new File(getCacheDir(), base + (mp3 ? ".wav" : ".mp3")).delete();
         FileOutputStream fo = new FileOutputStream(f);
         byte[] buf = new byte[8192];
         int n;
@@ -2328,12 +2460,14 @@ public class MainActivity extends Activity {
         super.onResume();
         visible = true;
         startHeadPoll();
+        startPresence();
         if (wake != null) wake.resume();
         setStatus(wakeOn ? "待机 · 说「" + wakePhrase + "」" : "待机");
     }
 
     @Override protected void onPause() {
         visible = false;
+        stopPresence();
         stopHeadPoll();
         if (wake != null) wake.pauseNow();
         super.onPause();
@@ -2349,6 +2483,78 @@ public class MainActivity extends Activity {
         if (player != null) { try { player.release(); } catch (Throwable t) { } }
         net.shutdownNow();
         super.onDestroy();
+    }
+
+    /* ---------------- 有人来了就打招呼 ---------------- */
+
+    /** 视觉服务跟 agent 同机、端口 8005；没连后端就不跑。 */
+    private String presenceUrl() {
+        String u = agentUrl;
+        if (u == null || u.length() == 0) return "";
+        try {
+            int p = u.indexOf("://");
+            if (p < 0) return "";
+            int c = u.indexOf(':', p + 3);
+            if (c < 0) return "";
+            return u.substring(0, c) + ":8005/vision/presence";
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private void startPresence() {
+        if (presenceSurface == null) return;
+        SurfaceHolder sh = presenceSurface.getHolder();
+        if (sh.getSurface() == null || !sh.getSurface().isValid()) return;
+        String u = presenceUrl();
+        if (u.length() == 0) return;
+        if (presence == null) {
+            presence = new PresenceWatcher(new PresenceWatcher.Listener() {
+                public void onGreet(String text) { onPresenceGreet(text); }
+            });
+            presence.setLogger(new PresenceWatcher.Logger() {
+                public void log(String s) { MainActivity.this.log(s); }
+            });
+        }
+        presence.setUrl(u);
+        presence.start(sh);
+    }
+
+    private void stopPresence() {
+        if (presence != null) presence.stop();
+    }
+
+    /** 服务端判定"有人来了"：说话/聆听中不打断，其余情况播报 + happy。 */
+    private void onPresenceGreet(final String text) {
+        String t = text == null ? "" : text.trim();
+        if (t.length() == 0) return;
+        if (!visible || pttOn.get() || thinking || muted || greeting) {
+            log("PRESENCE skip greeting (busy/paused)");
+            return;
+        }
+        greeting = true;
+        log("PRESENCE greeting: " + t);
+        new Thread(new Runnable() { public void run() {
+            try {
+                ui.post(new Runnable() { public void run() {
+                    LineView line = new LineView(false);
+                    line.setText(t);
+                    line.attachNow();
+                    if (avatar != null) avatar.setFace("happy");
+                    if (eyes != null) eyes.setFace("happy");
+                }});
+                File audio = null;
+                try { audio = tts(WebSearch.speakable(t)); } catch (Throwable e) { log("PRESENCE tts fail: " + e); }
+                if (audio != null) {
+                    setStatus("你好呀…");
+                    muted = true;
+                    playSync(audio);
+                }
+                finishSpeaking();
+            } finally {
+                greeting = false;
+            }
+        }}).start();
     }
 
     /* ---------------- eyes ---------------- */

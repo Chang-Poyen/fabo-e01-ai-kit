@@ -11,9 +11,10 @@
 |---|---|---|---|---|
 | 8002 | [`agent/`](agent/) | WSL（IP 每漂） | DeepSeek 工具循环、记忆、动作日志、界面下发 | `./deploy_agent.sh`（从 Mac 推上去） |
 | 8004/udp | [`agent/`](agent/) | WSL（IP 每漂） | 内网自动发现：应答机器人的 `XIAOPANG-DISCOVER` 广播 | 跟 agent 同进程 |
-| 8000 | [`voice/`](voice/) | WSL（IP 每漂） | faster-whisper ASR + Piper TTS（OpenAI 兼容） | `~/voice/restart.sh`（服务器端） |
-| 9880 | [`voice/gptsovits/`](voice/gptsovits/) | WSL（IP 每漂） | GPT-SoVITS `dania` 克隆音色 | `~/voice/start_dania.sh` |
+| 8000 | [`voice/`](voice/) | WSL（IP 每漂） | faster-whisper ASR + Kokoro 多语言 TTS（OpenAI 兼容） | `systemctl --user restart bot2@voice` |
+| 9880 | [`voice/gptsovits/`](voice/gptsovits/) | WSL（IP 每漂） | GPT-SoVITS `dania` 克隆音色（可选，默认不走） | `~/voice/start_dania.sh` |
 | 8001 | [`search/`](search/) | WSL（只绑 127.0.0.1） | 联网搜索（bing/ddg/baidu），只给 agent 调 | `bot2@search` |
+| 8005 | [`vision/`](vision/) | WSL（IP 每漂） | 有人来了就打招呼：YuNet 检测 + 迟滞/冷却 | `./deploy_vision.sh` |
 | 8010 | [`avatar/`](avatar/) | WSL（IP 每漂） | 形象包 / 背景包清单与 zip 下发 | `./publish.sh`（服务器端） |
 
 依赖方向（箭头 = 谁调谁）：
@@ -77,8 +78,8 @@ s.sendto(b'XIAOPANG-DISCOVER',('255.255.255.255',8004));print(s.recvfrom(512)[0]
 # ① 把大脑推到 WSL 并重启
 cd backend/agent && ./deploy_agent.sh      # 会顺带 curl /health
 
-# ② WSL：语音（重开 Windows/WSL 后必做；agent/search/avatar 由 systemd 用户服务拉起）
-ssh -p 12333 poyen@frp-toe.com '~/voice/restart.sh'
+# ② WSL：语音（systemd 一般会自己拉起；改了 server.py 才需要手动 restart）
+ssh -p 12333 poyen@frp-toe.com 'systemctl --user restart bot2@voice'
 
 # ③ 形象包只在改了美术时才需要重新发布
 ssh -p 12333 poyen@frp-toe.com 'cd ~/assets/live2d && ./publish.sh'
@@ -110,12 +111,20 @@ ssh -p 12333 poyen@frp-toe.com 'cd ~/assets/live2d && ./publish.sh'
 
 ### voice（耳嘴，:8000 / :9880）
 
-- ASR：faster-whisper `small / cuda / float16`（8 GB 显存可换 medium）。
-- TTS：Piper `zh_CN-huayan-medium` 离线；`dania` 走 GPT-SoVITS `v2ProPlus`；日语走 edge-tts。
-- **tmux session 不跨重启**，WSL 重启后 `restart.sh` 必须把 8000 和 9880 都拉起来，
-  否则选 `dania` 音色会 502（机器人不出声，但 ASR 照常 200）。
+- ASR：faster-whisper `large-v3-turbo / cuda / int8_float16`（2026-12-09 从 small 升上来，
+  GPU 约 0.6GB；beam=5）；中/英/日自动识别，客户端传 `language=zh` 时听到外语才切（阈值 0.85）。
+  模型放 `~/voice/models/whisper-large-v3-turbo`（1.6 GB，不入库），参数在
+  `~/.config/bot2/services.env`（`WHISPER_MODEL` / `ASR_BEAM` / `ASR_SWITCH_PROB_LONG`）。
+- TTS：**Kokoro-82M** 本地 CPU，中/英/日一把模型三把嗓子（`zf_xiaoxiao` / `af_heart` / `jf_alpha`），
+  约 0.25 倍实时、不依赖外网；一条回复只用一个音色，句中夹的外语词用 espeak IPA 塞进同一音色。
+  兜底顺序 Kokoro → edge-tts（在線）→ Piper（離線中文）。
+- `dania` 克隆音色（GPT-SoVITS `v2ProPlus`）仍保留，但**默认关**：旧 App 里的 `voice=dania`
+  现在等同「正常音色」，要用克隆音得填 `dania.clone` 或设 `DANIA_ENABLED=1`。
+- **`voice=nailong` = 奶龙**：GPT-SoVITS v2ProPlus 微调权重（`~/voice/models/nailong/`），
+  和 dania 共用 9880 实例，按请求切权重（切换 3~5s，之后 ~1s），中/英/日/韩/粤都念。
+- 进程是 systemd user service：`systemctl --user status bot2@voice`；改完 `server.py` 记得 restart。
 - dania 必须用 `run_dania.py` 启动，直接跑 `api_v2.py` 会 400（torchaudio 缺 torchcodec）。
-- 详见 [`voice/README.md`](voice/README.md)。
+- 音色列表/换音色见 [`voice/README.md`](voice/README.md)。
 
 ### search（联网，:8001）
 
@@ -141,7 +150,7 @@ curl -s localhost:8000/health                       # 语音（只有 voice 活�
 curl -s -o /dev/null -w '%{http_code}\n' localhost:9880/   # dania 挂了会是 000
 curl -s localhost:8001/health                       # 搜索
 curl -s localhost:8010/avatars/index.json           # 形象清单
-ssh -p 12333 poyen@frp-toe.com 'tmux ls'            # voice / dania 两个 session 在不在
+ssh -p 12333 poyen@frp-toe.com 'systemctl --user status bot2@voice bot2@dania'
 ```
 
 机器人侧：
@@ -149,3 +158,16 @@ ssh -p 12333 poyen@frp-toe.com 'tmux ls'            # voice / dania 两个 sessi
 ```bash
 adb -s 192.168.22.197:5555 logcat -s AGENT:V SKILL:V AVATAR:V UI:V
 ```
+
+## Windows 防火墙（WSL mirrored 模式）
+
+WSL2 用 `networkingMode=mirrored` 时，局域网能不能访问由 Windows 防火墙决定。现有规则是按端口逐条加的
+（8000/8001/8002/8010/22/8004）。要一次性放行**内网到 WSL 的所有端口**：
+
+```sh
+# WSL 里执行（管理员）
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w ~/scripts/allow-wsl-lan.ps1)"
+# 只撤销：加 -Remove
+```
+
+规则名 `WSL-LAN-ALL-TCP` / `WSL-LAN-ALL-UDP`，来源限定 `192.168.22.0/23`，幂等。

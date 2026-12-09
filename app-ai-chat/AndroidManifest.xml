@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.dsh.ai"
-    android:versionCode="26"
-    android:versionName="1.3.13-distangle-r11">
+    android:versionCode="32"
+    android:versionName="1.3.19-wake2">
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- 判斷前台是不是原廠的臉（KioskService 踢人用），API 19 是安裝期權限 -->
     <uses-permission android:name="android.permission.GET_TASKS"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- 有人来了就打招呼：相机抽帧给视觉服务 -->
+    <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
